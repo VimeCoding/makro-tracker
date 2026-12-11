@@ -737,6 +737,7 @@ $('#openSettings').addEventListener('click', () => {
   for (const k of ['kcal', 'p', 'c', 'f']) form.elements[k].value = state.goals[k];
   updateGoalsHint();
   $('#apiKey').value = getApiKey();
+  updateSkySettings();
   openSheet('#settingsSheet');
 });
 function updateGoalsHint() {
@@ -1102,6 +1103,33 @@ function shiftHistory(dir) {
 }
 $('#histPrev').addEventListener('click', () => shiftHistory(-1));
 $('#histNext').addEventListener('click', () => shiftHistory(1));
+
+/* ---------- Hintergrund-Einstellungen ---------- */
+function updateSkySettings() {
+  if (!window.Sky) return;
+  const mode = Sky.mode();
+  for (const b of $$('#skyMode .tab')) b.classList.toggle('active', b.dataset.sky === mode);
+  const has = Sky.hasLocation();
+  $('#skyLocBtn').hidden = mode === 'off';
+  $('#skyLocBtn').textContent = has ? 'Standort entfernen' : 'Standort fürs Wetter freigeben';
+  $('#skyHint').textContent = mode === 'off'
+    ? 'Schlichter dunkler Hintergrund.'
+    : has
+      ? 'Der Himmel folgt der Tageszeit und dem aktuellen Wetter an deinem Ort (Daten von Open-Meteo).'
+      : 'Der Himmel folgt der Tageszeit. Für Sonne, Wolken oder Regen braucht die App deinen ungefähren Standort.';
+}
+for (const b of $$('#skyMode .tab')) b.addEventListener('click', () => { Sky.setMode(b.dataset.sky); updateSkySettings(); });
+$('#skyLocBtn').addEventListener('click', async () => {
+  if (Sky.hasLocation()) { Sky.forgetLocation(); updateSkySettings(); toast('Standort entfernt'); return; }
+  $('#skyLocBtn').textContent = 'Frage Standort ab …';
+  try {
+    await Sky.requestLocation();
+    toast('Wetter wird jetzt angezeigt');
+  } catch (e) {
+    toast(e.message);
+  }
+  updateSkySettings();
+});
 
 /* ---------- Start ---------- */
 

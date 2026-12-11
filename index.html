@@ -12,9 +12,16 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=4">
+  <link rel="stylesheet" href="styles.css?v=5">
 </head>
 <body>
+  <div id="sky" aria-hidden="true">
+    <div class="sky-glow"></div>
+    <div class="sky-stars"></div>
+    <div class="sky-clouds c1"></div>
+    <div class="sky-clouds c2"></div>
+    <div class="sky-rain"></div>
+  </div>
   <header class="topbar">
     <div class="brand">MAKROS</div>
     <button class="icon-btn" id="openHistory" aria-label="Verlauf">
@@ -191,6 +198,15 @@
         <button class="btn full" type="submit">Schlüssel speichern</button>
       </form>
       <div class="form">
+        <p class="section-title">Hintergrund</p>
+        <div class="tabs small-tabs" id="skyMode">
+          <button type="button" class="tab" data-sky="dynamic">Dynamischer Himmel</button>
+          <button type="button" class="tab" data-sky="off">Schlicht</button>
+        </div>
+        <p class="hint" id="skyHint"></p>
+        <button class="btn full" type="button" id="skyLocBtn">Standort fürs Wetter freigeben</button>
+      </div>
+      <div class="form">
         <p class="section-title">Backup</p>
         <p class="hint">Deine Daten liegen nur auf diesem iPhone. Exportiere ab und zu ein Backup, z. B. in die Dateien-App oder iCloud Drive.</p>
         <button class="btn full" id="exportBtn">Backup exportieren</button>
@@ -233,8 +249,9 @@
 
   <div class="toast" id="toast" hidden></div>
 
-  <script src="lib/html5-qrcode.min.js?v=4"></script>
-  <script src="generic-foods.js?v=4"></script>
-  <script src="app.js?v=4"></script>
+  <script src="lib/html5-qrcode.min.js?v=5"></script>
+  <script src="sky.js?v=5"></script>
+  <script src="generic-foods.js?v=5"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>
