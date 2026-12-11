@@ -63,8 +63,8 @@
       </div>
       <div class="tabs" role="tablist">
         <button class="tab active" data-tab="scan">Scannen</button>
+        <button class="tab" data-tab="search">Suchen</button>
         <button class="tab" data-tab="photo">Foto</button>
-        <button class="tab" data-tab="recent">Zuletzt</button>
         <button class="tab" data-tab="manual">Manuell</button>
       </div>
 
@@ -88,15 +88,22 @@
         <p class="hint" id="photoHint">Die KI schätzt kcal und Makros. Du kannst die Werte danach anpassen.</p>
       </div>
 
-      <div class="tab-panel" data-panel="recent" hidden>
-        <input id="recentFilter" placeholder="Filtern …" class="full">
-        <ul class="list" id="recentList"></ul>
+      <div class="tab-panel" data-panel="search" hidden>
+        <input id="searchInput" type="search" enterkeyhint="search" autocomplete="off" placeholder="z. B. Banane, Skyr Lidl, Salamistange" class="full">
+        <ul class="list" id="searchList"></ul>
+        <p class="hint small" id="searchStatus"></p>
       </div>
 
       <div class="tab-panel" data-panel="manual" hidden>
         <form id="manualForm" class="form">
           <label>Name<input name="name" required placeholder="z. B. Haferflocken"></label>
-          <p class="hint">Nährwerte pro 100 g</p>
+          <div class="tabs small-tabs" id="manualBasis">
+            <button type="button" class="tab active" data-basis="100g">pro 100 g</button>
+            <button type="button" class="tab" data-basis="piece">pro Stück</button>
+          </div>
+          <label id="pieceWeightLabel" hidden>Gewicht eines Stücks in g (falls bekannt)
+            <input name="pieceWeight" inputmode="decimal" placeholder="z. B. 90">
+          </label>
           <div class="grid4">
             <label>kcal<input name="kcal" inputmode="decimal" required></label>
             <label>Eiweiß<input name="p" inputmode="decimal" required></label>
@@ -179,6 +186,7 @@
   <div class="toast" id="toast" hidden></div>
 
   <script src="lib/html5-qrcode.min.js"></script>
+  <script src="generic-foods.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

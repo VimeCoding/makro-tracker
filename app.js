@@ -189,13 +189,13 @@ function openAdd(mealId) {
 
 function switchTab(tab) {
   activeTab = tab;
-  for (const t of $$('.tab')) t.classList.toggle('active', t.dataset.tab === tab);
+  for (const t of $$('[role=tablist] .tab')) t.classList.toggle('active', t.dataset.tab === tab);
   for (const p of $$('.tab-panel')) p.hidden = p.dataset.panel !== tab;
   if (tab === 'scan') startScanner(); else stopScanner();
-  if (tab === 'recent') renderRecent();
+  if (tab === 'search') { renderSearch(); }
   if (tab === 'photo') updatePhotoUI();
 }
-for (const t of $$('.tab')) t.addEventListener('click', () => switchTab(t.dataset.tab));
+for (const t of $$('[role=tablist] .tab')) t.addEventListener('click', () => switchTab(t.dataset.tab));
 
 /* Scanner */
 let scanner = null;
@@ -306,7 +306,7 @@ function foodFromOFF(code, p) {
     key: 'bc:' + code,
     barcode: code,
     name: (p.product_name_de || p.product_name || 'Unbekanntes Produkt').trim(),
-    brand: (p.brands || '').split(',')[0].trim(),
+    brand: prettyBrand(p.brands).split(',')[0],
     img: p.image_front_small_url || '',
     serving: serving > 0 ? serving : null,
     per100: {
@@ -319,47 +319,166 @@ function foodFromOFF(code, p) {
 }
 
 /* Manuell */
+let manualBasis = '100g';
+for (const b of $$('#manualBasis .tab')) {
+  b.addEventListener('click', () => {
+    manualBasis = b.dataset.basis;
+    for (const x of $$('#manualBasis .tab')) x.classList.toggle('active', x === b);
+    $('#pieceWeightLabel').hidden = manualBasis !== 'piece';
+  });
+}
 $('#manualForm').addEventListener('submit', (ev) => {
   ev.preventDefault();
   const fd = new FormData(ev.target);
-  const per100 = {};
+  const vals = {};
   for (const k of ['kcal', 'p', 'c', 'f']) {
     const v = parseNum(fd.get(k));
     if (isNaN(v) || v < 0) { toast('Bitte alle Nährwerte als Zahl eingeben.'); return; }
-    per100[k] = v;
+    vals[k] = v;
+  }
+  let per100 = vals, serving = null, servingName = '';
+  if (manualBasis === 'piece') {
+    // Ohne bekanntes Gewicht zählen wir 1 Stück als 100 „g“, die Werte stimmen trotzdem.
+    const w = parseNum(fd.get('pieceWeight'));
+    serving = w > 0 ? w : 100;
+    servingName = 'Stück';
+    const k = 100 / serving;
+    per100 = { kcal: vals.kcal * k, p: vals.p * k, c: vals.c * k, f: vals.f * k };
   }
   const name = String(fd.get('name')).trim();
   const barcode = ev.target.dataset.barcode || '';
   const food = {
     key: barcode ? 'bc:' + barcode : 'm:' + name.toLowerCase(),
-    barcode, name, brand: '', img: '', serving: null, per100,
+    barcode, name, brand: '', img: '', serving, servingName, per100,
   };
   ev.target.reset();
   delete ev.target.dataset.barcode;
   openAmount(food);
+  if (serving) { $('#grams').value = round(serving, 1); updatePreview(); }
 });
 
-/* Zuletzt */
-function renderRecent() {
-  const q = $('#recentFilter').value.trim().toLowerCase();
-  const foods = Object.values(state.foods)
-    .filter(f => !q || f.name.toLowerCase().includes(q) || (f.brand || '').toLowerCase().includes(q))
-    .sort((a, b) => (b.lastUsed || 0) - (a.lastUsed || 0))
-    .slice(0, 60);
-  const list = $('#recentList');
+/* Suchen: Zuletzt gegessen + Grundnahrungsmittel + Open Food Facts */
+const GENERIC = (window.GENERIC_FOODS || []).map(([name, kcal, p, c, f, piece, pieceName]) => ({
+  key: 'g:' + name.toLowerCase(), name, brand: '', img: '',
+  serving: piece || null, servingName: pieceName || '',
+  per100: { kcal, p, c, f }, generic: true,
+}));
+const STORES = ['lidl', 'aldi', 'rewe', 'edeka', 'kaufland', 'penny', 'netto', 'norma', 'dm', 'rossmann', 'globus', 'real'];
+
+function normalize(t) {
+  return t.toLowerCase().replace(/ä/g, 'a').replace(/ö/g, 'o').replace(/ü/g, 'u').replace(/ß/g, 'ss').replace(/[^a-z0-9 ]/g, ' ');
+}
+function matches(food, words) {
+  const hay = normalize(`${food.name} ${food.brand || ''}`).replace(/ /g, '');
+  return words.every(w => hay.includes(w));
+}
+function prettyBrand(list) {
+  if (!list) return '';
+  const arr = Array.isArray(list) ? list : String(list).split(',');
+  return arr.map(b => String(b).replace(/^[a-z]{2}:/, '').replace(/-/g, ' ').trim())
+    .filter(Boolean).slice(0, 2)
+    .map(b => b.charAt(0).toUpperCase() + b.slice(1)).join(', ');
+}
+
+function searchRow(food, sub) {
+  return el('li', { onclick: () => openAmount(food) },
+    el('div', { class: 'row-main' },
+      el('span', { class: 'name' }, food.name),
+      el('span', { class: 'kcal' }, `${fmt(food.per100.kcal)} kcal`)),
+    el('div', { class: 'sub' }, sub));
+}
+function subLine(food) {
+  const parts = [];
+  if (food.brand) parts.push(food.brand);
+  if (food.store) parts.push(food.store);
+  parts.push('pro 100 g');
+  if (food.serving) parts.push(`1 ${food.servingName || 'Portion'} ≈ ${fmt(food.serving)} g`);
+  if (food.lastGrams) parts.push(`zuletzt ${fmt(food.lastGrams)} g`);
+  return parts.join(' · ');
+}
+
+let searchTimer = null;
+let searchSeq = 0;
+
+function renderSearch() {
+  const raw = $('#searchInput').value.trim();
+  const list = $('#searchList');
+  const status = $('#searchStatus');
   list.replaceChildren();
-  if (!foods.length) {
-    list.append(el('li', { class: 'empty' }, q ? 'Nichts gefunden.' : 'Hier erscheinen Lebensmittel, die du schon eingetragen hast.'));
+  status.textContent = '';
+  clearTimeout(searchTimer);
+  const seq = ++searchSeq;
+
+  const recent = Object.values(state.foods).sort((a, b) => (b.lastUsed || 0) - (a.lastUsed || 0));
+  if (!raw) {
+    if (recent.length) {
+      list.append(el('li', { class: 'group' }, 'Zuletzt gegessen'));
+      for (const f of recent.slice(0, 30)) list.append(searchRow(f, subLine(f)));
+    } else {
+      status.textContent = 'Tippe ein Lebensmittel ein, z. B. „Banane“ oder „Skyr Lidl“.';
+    }
     return;
   }
-  for (const f of foods) {
-    list.append(el('li', { onclick: () => openAmount(f) },
-      el('div', {}, f.name),
-      el('div', { class: 'sub' },
-        `${f.brand ? f.brand + ' · ' : ''}${fmt(f.per100.kcal)} kcal / 100 g${f.lastGrams ? ' · zuletzt ' + fmt(f.lastGrams) + ' g' : ''}`)));
+
+  const words = normalize(raw).split(/\s+/).filter(Boolean);
+  const storeWords = words.filter(w => STORES.includes(w));
+  const textWords = words.filter(w => !STORES.includes(w));
+
+  const localRecent = textWords.length ? recent.filter(f => matches(f, textWords)).slice(0, 8) : [];
+  const localGeneric = textWords.length ? GENERIC.filter(f => matches(f, textWords)).slice(0, 8) : [];
+  if (localRecent.length) {
+    list.append(el('li', { class: 'group' }, 'Zuletzt gegessen'));
+    for (const f of localRecent) list.append(searchRow(f, subLine(f)));
+  }
+  if (localGeneric.length) {
+    list.append(el('li', { class: 'group' }, 'Grundnahrungsmittel (Richtwerte)'));
+    for (const f of localGeneric) list.append(searchRow(f, subLine(f)));
+  }
+
+  if (raw.length < 3) return;
+  status.textContent = 'Suche in Open Food Facts …';
+  searchTimer = setTimeout(() => searchOFF(textWords, storeWords, seq), 350);
+}
+
+async function searchOFF(textWords, storeWords, seq) {
+  const status = $('#searchStatus');
+  let q = textWords.join(' ');
+  if (storeWords.length) q += ' ' + storeWords.map(s => `stores:${s}`).join(' ');
+  q += ' nutriments.energy-kcal_100g:>0';
+  const fields = 'code,product_name,product_name_de,brands,stores,nutriments,serving_quantity,image_front_small_url';
+  try {
+    const res = await fetch(`https://search.openfoodfacts.org/search?q=${encodeURIComponent(q)}&langs=de&page_size=25&fields=${fields}`);
+    if (!res.ok) throw new Error('http ' + res.status);
+    const data = await res.json();
+    if (seq !== searchSeq) return; // veraltete Antwort
+    const foods = [];
+    const seen = new Set();
+    for (const h of data.hits || []) {
+      const food = foodFromOFF(h.code, h);
+      if (!food || !food.per100.kcal) continue;
+      food.brand = prettyBrand(h.brands);
+      food.store = prettyBrand(h.stores);
+      const dedupe = normalize(food.name + food.brand + Math.round(food.per100.kcal));
+      if (seen.has(dedupe)) continue;
+      seen.add(dedupe);
+      foods.push(food);
+    }
+    const list = $('#searchList');
+    if (foods.length) {
+      list.append(el('li', { class: 'group' }, 'Produkte (Open Food Facts)'));
+      for (const f of foods) list.append(searchRow(f, subLine(f)));
+      status.textContent = 'Nichts Passendes dabei? Trag es unter „Manuell“ ein.';
+    } else {
+      status.textContent = 'Keine Produkte gefunden. Versuch ein anderes Wort oder trag es unter „Manuell“ ein.';
+    }
+  } catch (e) {
+    if (seq !== searchSeq) return;
+    console.error(e);
+    status.textContent = 'Produktsuche gerade nicht erreichbar. Bist du online?';
   }
 }
-$('#recentFilter').addEventListener('input', renderRecent);
+$('#searchInput').addEventListener('input', renderSearch);
+$('#searchInput').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') ev.target.blur(); });
 
 /* ---------- Menge / Bearbeiten ---------- */
 
@@ -387,7 +506,8 @@ function showFoodHead(food) {
   const chips = $('#portionChips');
   chips.replaceChildren();
   const opts = [];
-  if (food.serving) opts.push([`1 Portion (${fmt(food.serving)} g)`, food.serving]);
+  if (food.serving) opts.push([`1 ${food.servingName || 'Portion'} (${fmt(food.serving)} g)`, food.serving]);
+  if (food.serving && food.servingName) opts.push([`2 Stück (${fmt(food.serving * 2)} g)`, food.serving * 2]);
   if (food.lastGrams && food.lastGrams !== food.serving) opts.push([`Wie zuletzt (${fmt(food.lastGrams)} g)`, food.lastGrams]);
   for (const g of [50, 100, 150, 200]) opts.push([`${g} g`, g]);
   for (const [label, g] of opts) {
