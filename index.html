@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f1115">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Makros">
+  <title>Makros</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <button class="icon-btn" id="prevDay" aria-label="Vorheriger Tag">‹</button>
+    <button class="day-label" id="dayLabel">Heute</button>
+    <button class="icon-btn" id="nextDay" aria-label="Nächster Tag">›</button>
+    <button class="icon-btn settings-btn" id="openSettings" aria-label="Einstellungen">⚙︎</button>
+  </header>
+
+  <main>
+    <section class="card summary">
+      <div class="kcal-ring">
+        <svg viewBox="0 0 120 120" aria-hidden="true">
+          <circle class="ring-bg" cx="60" cy="60" r="52"></circle>
+          <circle class="ring-fg" id="kcalRing" cx="60" cy="60" r="52"></circle>
+        </svg>
+        <div class="ring-text">
+          <div class="ring-value" id="kcalLeft">0</div>
+          <div class="ring-sub" id="kcalLeftLabel">kcal übrig</div>
+        </div>
+      </div>
+      <div class="macros">
+        <div class="macro" data-macro="p">
+          <div class="macro-head"><span>Eiweiß</span><span class="macro-val" id="pVal">0 / 0 g</span></div>
+          <div class="bar"><div class="bar-fill protein" id="pBar"></div></div>
+        </div>
+        <div class="macro" data-macro="c">
+          <div class="macro-head"><span>Kohlenhydrate</span><span class="macro-val" id="cVal">0 / 0 g</span></div>
+          <div class="bar"><div class="bar-fill carbs" id="cBar"></div></div>
+        </div>
+        <div class="macro" data-macro="f">
+          <div class="macro-head"><span>Fett</span><span class="macro-val" id="fVal">0 / 0 g</span></div>
+          <div class="bar"><div class="bar-fill fat" id="fBar"></div></div>
+        </div>
+        <div class="kcal-line" id="kcalLine">0 / 0 kcal</div>
+      </div>
+    </section>
+
+    <div id="meals"></div>
+  </main>
+
+  <!-- Eintrag hinzufügen -->
+  <div class="sheet-backdrop" id="addSheet" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="addTitle">
+      <div class="sheet-head">
+        <h2 id="addTitle">Hinzufügen</h2>
+        <button class="text-btn" data-close>Fertig</button>
+      </div>
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-tab="scan">Scannen</button>
+        <button class="tab" data-tab="photo">Foto</button>
+        <button class="tab" data-tab="recent">Zuletzt</button>
+        <button class="tab" data-tab="manual">Manuell</button>
+      </div>
+
+      <div class="tab-panel" data-panel="scan">
+        <div id="scanner" class="scanner"></div>
+        <p class="hint" id="scanHint">Halte den Barcode ruhig vor die Kamera.</p>
+        <form class="row" id="barcodeForm">
+          <input id="barcodeInput" inputmode="numeric" pattern="[0-9]*" placeholder="Barcode eintippen">
+          <button class="btn" type="submit">Suchen</button>
+        </form>
+      </div>
+
+      <div class="tab-panel" data-panel="photo" hidden>
+        <label class="photo-pick" id="photoPick">
+          <img id="photoPreview" alt="" hidden>
+          <span id="photoPickText">📷 Foto aufnehmen oder auswählen</span>
+          <input type="file" id="photoInput" accept="image/*" capture="environment" hidden>
+        </label>
+        <input id="photoNote" class="full" placeholder="Optional: Hinweis, z. B. „mit 1 EL Olivenöl“">
+        <button class="btn primary full" id="photoEstimate" disabled>Kalorien schätzen</button>
+        <p class="hint" id="photoHint">Die KI schätzt kcal und Makros. Du kannst die Werte danach anpassen.</p>
+      </div>
+
+      <div class="tab-panel" data-panel="recent" hidden>
+        <input id="recentFilter" placeholder="Filtern …" class="full">
+        <ul class="list" id="recentList"></ul>
+      </div>
+
+      <div class="tab-panel" data-panel="manual" hidden>
+        <form id="manualForm" class="form">
+          <label>Name<input name="name" required placeholder="z. B. Haferflocken"></label>
+          <p class="hint">Nährwerte pro 100 g</p>
+          <div class="grid4">
+            <label>kcal<input name="kcal" inputmode="decimal" required></label>
+            <label>Eiweiß<input name="p" inputmode="decimal" required></label>
+            <label>KH<input name="c" inputmode="decimal" required></label>
+            <label>Fett<input name="f" inputmode="decimal" required></label>
+          </div>
+          <button class="btn primary full" type="submit">Weiter</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Menge wählen -->
+  <div class="sheet-backdrop" id="amountSheet" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="foodName">
+      <div class="sheet-head">
+        <button class="text-btn" data-close>Abbrechen</button>
+        <h2 id="amountTitle">Menge</h2>
+        <span></span>
+      </div>
+      <div class="food-head">
+        <img id="foodImg" alt="" hidden>
+        <div>
+          <div class="food-name" id="foodName"></div>
+          <div class="food-brand" id="foodBrand"></div>
+          <div class="food-per100" id="foodPer100"></div>
+        </div>
+      </div>
+      <form id="amountForm" class="form">
+        <label>Menge in Gramm
+          <input id="grams" inputmode="decimal" required>
+        </label>
+        <div class="chips" id="portionChips"></div>
+        <label>Mahlzeit
+          <select id="mealSelect"></select>
+        </label>
+        <div class="preview" id="amountPreview"></div>
+        <button class="btn primary full" type="submit" id="amountSubmit">Eintragen</button>
+        <button class="btn danger full" type="button" id="deleteEntry" hidden>Eintrag löschen</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Einstellungen -->
+  <div class="sheet-backdrop" id="settingsSheet" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <div class="sheet-head">
+        <h2 id="settingsTitle">Einstellungen</h2>
+        <button class="text-btn" data-close>Fertig</button>
+      </div>
+      <form id="goalsForm" class="form">
+        <p class="section-title">Tagesziele</p>
+        <div class="grid4">
+          <label>kcal<input name="kcal" inputmode="numeric"></label>
+          <label>Eiweiß g<input name="p" inputmode="numeric"></label>
+          <label>KH g<input name="c" inputmode="numeric"></label>
+          <label>Fett g<input name="f" inputmode="numeric"></label>
+        </div>
+        <p class="hint" id="goalsHint"></p>
+        <button class="btn primary full" type="submit">Ziele speichern</button>
+      </form>
+      <form class="form" id="aiForm">
+        <p class="section-title">Foto-Schätzung (KI)</p>
+        <p class="hint">Füge hier deinen Anthropic-API-Schlüssel ein. Er wird nur auf diesem iPhone gespeichert und ist nicht im Backup enthalten.</p>
+        <input id="apiKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-…">
+        <button class="btn full" type="submit">Schlüssel speichern</button>
+      </form>
+      <div class="form">
+        <p class="section-title">Backup</p>
+        <p class="hint">Deine Daten liegen nur auf diesem iPhone. Exportiere ab und zu ein Backup, z. B. in die Dateien-App oder iCloud Drive.</p>
+        <button class="btn full" id="exportBtn">Backup exportieren</button>
+        <label class="btn full file-btn">Backup importieren
+          <input type="file" id="importFile" accept="application/json,.json" hidden>
+        </label>
+      </div>
+      <p class="hint small">Produktdaten von <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a> (ODbL).</p>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <script src="lib/html5-qrcode.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
