@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0f1115">
+  <meta name="theme-color" content="#08080a">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -12,17 +12,26 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=3">
+  <link rel="stylesheet" href="styles.css?v=4">
 </head>
 <body>
   <header class="topbar">
-    <button class="icon-btn" id="prevDay" aria-label="Vorheriger Tag">‹</button>
-    <button class="day-label" id="dayLabel">Heute</button>
-    <button class="icon-btn" id="nextDay" aria-label="Nächster Tag">›</button>
-    <button class="icon-btn settings-btn" id="openSettings" aria-label="Einstellungen">⚙︎</button>
+    <div class="brand">MAKROS</div>
+    <button class="icon-btn" id="openHistory" aria-label="Verlauf">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6" /></svg>
+    </button>
+    <button class="icon-btn" id="openSettings" aria-label="Einstellungen">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    </button>
   </header>
 
   <main>
+    <div class="daynav">
+      <button class="icon-btn ghost" id="prevDay" aria-label="Vorheriger Tag">‹</button>
+      <button class="day-label" id="dayLabel">Heute</button>
+      <button class="icon-btn ghost" id="nextDay" aria-label="Nächster Tag">›</button>
+    </div>
+
     <section class="card summary">
       <div class="kcal-ring">
         <svg viewBox="0 0 120 120" aria-hidden="true">
@@ -34,20 +43,23 @@
           <div class="ring-sub" id="kcalLeftLabel">kcal übrig</div>
         </div>
       </div>
+      <div class="kcal-line" id="kcalLine">0 / 0 kcal</div>
       <div class="macros">
-        <div class="macro" data-macro="p">
-          <div class="macro-head"><span>Eiweiß</span><span class="macro-val" id="pVal">0 / 0 g</span></div>
-          <div class="bar"><div class="bar-fill protein" id="pBar"></div></div>
+        <div class="macro protein">
+          <div class="macro-label"><i></i>Eiweiß</div>
+          <div class="macro-val" id="pVal">0 / 0 g</div>
+          <div class="bar"><div class="bar-fill" id="pBar"></div></div>
         </div>
-        <div class="macro" data-macro="c">
-          <div class="macro-head"><span>Kohlenhydrate</span><span class="macro-val" id="cVal">0 / 0 g</span></div>
-          <div class="bar"><div class="bar-fill carbs" id="cBar"></div></div>
+        <div class="macro carbs">
+          <div class="macro-label"><i></i>Kohlenh.</div>
+          <div class="macro-val" id="cVal">0 / 0 g</div>
+          <div class="bar"><div class="bar-fill" id="cBar"></div></div>
         </div>
-        <div class="macro" data-macro="f">
-          <div class="macro-head"><span>Fett</span><span class="macro-val" id="fVal">0 / 0 g</span></div>
-          <div class="bar"><div class="bar-fill fat" id="fBar"></div></div>
+        <div class="macro fat">
+          <div class="macro-label"><i></i>Fett</div>
+          <div class="macro-val" id="fVal">0 / 0 g</div>
+          <div class="bar"><div class="bar-fill" id="fBar"></div></div>
         </div>
-        <div class="kcal-line" id="kcalLine">0 / 0 kcal</div>
       </div>
     </section>
 
@@ -69,7 +81,14 @@
       </div>
 
       <div class="tab-panel" data-panel="scan">
-        <div id="scanner" class="scanner"></div>
+        <div class="scanner-wrap">
+          <div id="scanner" class="scanner"></div>
+          <button type="button" class="zoom-btn" id="zoomBtn" hidden>Zoom 2×</button>
+        </div>
+        <div id="fileScanTmp" hidden></div>
+        <label class="btn full photo-barcode">📷 Barcode stattdessen fotografieren
+          <input type="file" id="barcodePhotoInput" accept="image/*" capture="environment" hidden>
+        </label>
         <p class="hint" id="scanHint">Halte den Barcode ruhig vor die Kamera.</p>
         <form class="row" id="barcodeForm">
           <input id="barcodeInput" inputmode="numeric" pattern="[0-9]*" placeholder="Barcode eintippen">
@@ -183,10 +202,39 @@
     </div>
   </div>
 
+  <!-- Verlauf -->
+  <div class="sheet-backdrop" id="historySheet" hidden>
+    <div class="sheet tall" role="dialog" aria-modal="true" aria-labelledby="historyTitle">
+      <div class="sheet-head">
+        <h2 id="historyTitle">Verlauf</h2>
+        <button class="text-btn" data-close>Fertig</button>
+      </div>
+      <div class="tabs small-tabs" id="historyMode">
+        <button type="button" class="tab active" data-mode="week">Woche</button>
+        <button type="button" class="tab" data-mode="month">Monat</button>
+      </div>
+      <div class="daynav">
+        <button class="icon-btn ghost" id="histPrev" aria-label="Zurück">‹</button>
+        <div class="day-label" id="histLabel"></div>
+        <button class="icon-btn ghost" id="histNext" aria-label="Weiter">›</button>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Kalorien pro Tag</div>
+        <div id="histChart" class="chart"></div>
+        <div class="chart-tip" id="histTip">Tippe auf einen Balken für Details.</div>
+      </div>
+      <div class="stat-grid" id="histStats"></div>
+      <details class="table-toggle">
+        <summary>Als Tabelle anzeigen</summary>
+        <div id="histTable"></div>
+      </details>
+    </div>
+  </div>
+
   <div class="toast" id="toast" hidden></div>
 
-  <script src="lib/html5-qrcode.min.js?v=3"></script>
-  <script src="generic-foods.js?v=3"></script>
-  <script src="app.js?v=3"></script>
+  <script src="lib/html5-qrcode.min.js?v=4"></script>
+  <script src="generic-foods.js?v=4"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>

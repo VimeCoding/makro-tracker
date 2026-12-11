@@ -4,10 +4,10 @@
 
 const STORAGE_KEY = 'makros-v1';
 const MEALS = [
-  { id: 'breakfast', name: 'Frühstück' },
-  { id: 'lunch', name: 'Mittagessen' },
-  { id: 'dinner', name: 'Abendessen' },
-  { id: 'snacks', name: 'Snacks' },
+  { id: 'breakfast', name: 'Frühstück', icon: '☕️' },
+  { id: 'lunch', name: 'Mittagessen', icon: '🥗' },
+  { id: 'dinner', name: 'Abendessen', icon: '🍝' },
+  { id: 'snacks', name: 'Snacks', icon: '🍎' },
 ];
 const DEFAULT_GOALS = { kcal: 2200, p: 150, c: 230, f: 75 };
 
@@ -70,12 +70,15 @@ function el(tag, attrs = {}, ...children) {
   return node;
 }
 let toastTimer;
-function toast(msg) {
+function toast(msg, actionLabel, action) {
   const t = $('#toast');
-  t.textContent = msg;
+  t.replaceChildren(el('span', {}, msg));
+  if (actionLabel) {
+    t.append(el('button', { class: 'toast-action', onclick: () => { t.hidden = true; action(); } }, actionLabel));
+  }
   t.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { t.hidden = true; }, 2600);
+  toastTimer = setTimeout(() => { t.hidden = true; }, actionLabel ? 5000 : 2600);
 }
 function defaultMeal() {
   const h = new Date().getHours();
@@ -141,15 +144,21 @@ function render() {
     const list = el('ul', { class: 'entries' });
     for (const e of items) {
       const v = calc(e.per100, e.grams);
-      list.append(el('li', { class: 'entry', onclick: () => openEdit(e) },
+      const inner = el('div', { class: 'entry-inner' },
         el('div', { style: 'min-width:0' },
           el('div', { class: 'entry-name' }, e.name),
           el('div', { class: 'entry-sub' },
             `${fmt(e.grams)} g · E ${fmt(v.p, 1)} · K ${fmt(v.c, 1)} · F ${fmt(v.f, 1)}`)),
-        el('div', { class: 'entry-kcal' }, `${fmt(v.kcal)} kcal`)));
+        el('div', { class: 'entry-kcal' }, `${fmt(v.kcal)} kcal`));
+      const li = el('li', { class: 'entry' },
+        el('button', { class: 'entry-delete', 'aria-label': `${e.name} löschen`, onclick: () => deleteEntry(e.id) }, 'Löschen'),
+        inner);
+      enableSwipe(li, inner, () => openEdit(e), () => deleteEntry(e.id));
+      list.append(li);
     }
     wrap.append(el('section', { class: 'card meal' },
       el('div', { class: 'meal-head' },
+        el('span', { class: 'meal-icon', 'aria-hidden': 'true' }, meal.icon),
         el('span', { class: 'meal-title' }, meal.name),
         el('span', { class: 'meal-kcal' }, items.length ? `${fmt(kcal)} kcal` : ''),
         el('button', { class: 'add-btn', 'aria-label': `${meal.name} hinzufügen`, onclick: () => openAdd(meal.id) }, '+')),
@@ -217,20 +226,48 @@ async function startScanner() {
     });
   }
   scanning = true;
-  $('#scanHint').textContent = 'Halte den Barcode ruhig vor die Kamera.';
+  $('#scanHint').textContent = 'Halte das iPhone etwa 20 bis 30 cm vom Barcode weg. Der Zoom gleicht das aus.';
   try {
     await scanner.start(
       { facingMode: 'environment' },
-      { fps: 12, qrbox: (w, h) => ({ width: Math.min(w * 0.85, 320), height: Math.min(h * 0.45, 160) }) },
+      {
+        fps: 15,
+        qrbox: (w, h) => ({ width: Math.min(w * 0.85, 320), height: Math.min(h * 0.45, 160) }),
+        videoConstraints: {
+          facingMode: 'environment',
+          width: { ideal: 1920 }, height: { ideal: 1080 },
+          advanced: [{ focusMode: 'continuous' }],
+        },
+      },
       onScan,
       () => {}
     );
+    await applyZoom(currentZoom);
   } catch (e) {
     scanning = false;
     console.error(e);
     $('#scanHint').textContent = 'Kein Kamerazugriff. Erlaube die Kamera in Safari oder tippe den Barcode ein.';
   }
 }
+// Viele iPhones stellen auf kurze Distanz nicht scharf. Mit Zoom kann man weiter weg bleiben.
+let currentZoom = 2;
+async function applyZoom(z) {
+  const btn = $('#zoomBtn');
+  try {
+    const caps = scanner.getRunningTrackCapabilities ? scanner.getRunningTrackCapabilities() : {};
+    if (!caps.zoom) { btn.hidden = true; return; }
+    const zoom = Math.min(Math.max(z, caps.zoom.min || 1), caps.zoom.max || z);
+    await scanner.applyVideoConstraints({ advanced: [{ zoom }] });
+    currentZoom = zoom;
+    btn.hidden = false;
+    btn.textContent = `Zoom ${fmt(zoom, 1)}×`;
+  } catch (e) {
+    console.warn('Zoom nicht möglich', e);
+    btn.hidden = true;
+  }
+}
+$('#zoomBtn').addEventListener('click', () => applyZoom(currentZoom >= 3 ? 1 : currentZoom + 1));
+
 async function stopScanner() {
   if (scanner && scanning) {
     scanning = false;
@@ -244,6 +281,46 @@ async function onScan(code) {
   await stopScanner();
   lookupBarcode(code);
 }
+
+// Barcode als Foto: die normale Kamera-App fokussiert besser als der Live-Scanner.
+let fileScanner = null;
+$('#barcodePhotoInput').addEventListener('change', async (ev) => {
+  const file = ev.target.files[0];
+  ev.target.value = '';
+  if (!file) return;
+  await stopScanner();
+  lookupBusy = true;
+  $('#scanHint').textContent = 'Lese Barcode aus dem Foto …';
+  try {
+    let code = null;
+    try {
+      if (!fileScanner) fileScanner = new Html5Qrcode('fileScanTmp', { verbose: false });
+      code = await fileScanner.scanFile(file, false);
+    } catch (e) { /* Strichcode nicht lesbar, dann Ziffern lesen */ }
+    if (!code && getApiKey()) {
+      $('#scanHint').textContent = 'Strichcode unscharf. Lese die Ziffern darunter …';
+      const jpeg = (await loadImageAsJpeg(file, 1600)).split(',')[1];
+      const r = await callClaude([
+        { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: jpeg } },
+        { type: 'text', text: 'Auf dem Foto ist ein Produkt-Barcode (EAN). Lies die Ziffernfolge, die unter dem Strichcode gedruckt ist, vollständig ab. Gib nur Ziffern zurück. Wenn du sie nicht sicher lesen kannst, gib einen leeren Text zurück.' },
+      ], { type: 'object', properties: { digits: { type: 'string' } }, required: ['digits'], additionalProperties: false });
+      code = String(r.digits || '').replace(/\D/g, '');
+    }
+    lookupBusy = false;
+    if (code && code.length >= 8) {
+      $('#barcodeInput').value = code;
+      lookupBarcode(code);
+    } else {
+      $('#scanHint').textContent = getApiKey()
+        ? 'Barcode nicht lesbar. Tippe die Ziffern unten ein.'
+        : 'Strichcode nicht lesbar. Tippe die Ziffern unten ein, oder hinterlege einen API-Schlüssel, dann liest die App die Ziffern vom Foto.';
+    }
+  } catch (e) {
+    lookupBusy = false;
+    console.error(e);
+    $('#scanHint').textContent = e.message || 'Fehler beim Lesen des Fotos.';
+  }
+});
 
 $('#barcodeForm').addEventListener('submit', (ev) => {
   ev.preventDefault();
@@ -584,16 +661,73 @@ $('#amountForm').addEventListener('submit', (ev) => {
   editingEntry = null;
 });
 
-$('#deleteEntry').addEventListener('click', () => {
-  if (!editingEntry) return;
+function deleteEntry(id) {
   const key = dateKey(currentDate);
-  state.days[key] = dayEntries(key).filter(e => e.id !== editingEntry.id);
-  if (!state.days[key].length) delete state.days[key];
-  editingEntry = null;
+  const entries = dayEntries(key);
+  const idx = entries.findIndex(e => e.id === id);
+  if (idx < 0) return;
+  const [removed] = entries.splice(idx, 1);
+  state.days[key] = entries;
+  if (!entries.length) delete state.days[key];
   save();
   render();
+  if (navigator.vibrate) navigator.vibrate(20);
+  toast(`${removed.name} gelöscht`, 'Rückgängig', () => {
+    (state.days[key] ||= []).splice(idx, 0, removed);
+    save();
+    render();
+  });
+}
+
+// Nach links wischen zeigt „Löschen“. Ganz durchwischen löscht direkt. Tippen öffnet zum Bearbeiten.
+let openSwipe = null;
+function enableSwipe(li, inner, onTap, onDelete) {
+  const REVEAL = 96;
+  let startX = 0, startY = 0, dx = 0, base = 0, tracking = false, horizontal = null;
+  const setX = (x, animate) => {
+    inner.style.transition = animate ? 'transform .2s ease' : 'none';
+    inner.style.transform = `translateX(${x}px)`;
+  };
+  const close = () => { setX(0, true); li.classList.remove('open'); if (openSwipe === close) openSwipe = null; };
+  li.addEventListener('touchstart', (ev) => {
+    if (openSwipe && openSwipe !== close) openSwipe();
+    const t = ev.touches[0];
+    startX = t.clientX; startY = t.clientY; dx = 0; tracking = true; horizontal = null;
+    base = li.classList.contains('open') ? -REVEAL : 0;
+  }, { passive: true });
+  li.addEventListener('touchmove', (ev) => {
+    if (!tracking) return;
+    const t = ev.touches[0];
+    const mx = t.clientX - startX, my = t.clientY - startY;
+    if (horizontal === null && (Math.abs(mx) > 8 || Math.abs(my) > 8)) horizontal = Math.abs(mx) > Math.abs(my);
+    if (!horizontal) return;
+    ev.preventDefault();
+    dx = Math.min(0, base + mx);
+    setX(dx, false);
+    li.classList.toggle('armed', dx < -li.offsetWidth * 0.55);
+  }, { passive: false });
+  li.addEventListener('touchend', () => {
+    if (!tracking) return;
+    tracking = false;
+    if (!horizontal) return;
+    li.classList.remove('armed');
+    if (dx < -li.offsetWidth * 0.55) { setX(-li.offsetWidth, true); setTimeout(onDelete, 180); }
+    else if (dx < -REVEAL / 2) { setX(-REVEAL, true); li.classList.add('open'); openSwipe = close; }
+    else close();
+  });
+  inner.addEventListener('click', () => {
+    if (li.classList.contains('open')) { close(); return; }
+    if (horizontal) { horizontal = null; return; }
+    onTap();
+  });
+}
+
+$('#deleteEntry').addEventListener('click', () => {
+  if (!editingEntry) return;
+  const id = editingEntry.id;
+  editingEntry = null;
   closeSheet('#amountSheet');
-  toast('Eintrag gelöscht');
+  deleteEntry(id);
 });
 
 /* ---------- Einstellungen ---------- */
@@ -728,9 +862,45 @@ const ESTIMATE_SCHEMA = {
   additionalProperties: false,
 };
 
-async function estimatePhoto() {
+// Ein Aufruf an Claude mit festem Antwort-Schema. Gibt das geparste JSON zurück.
+async function callClaude(content, schema) {
   const apiKey = getApiKey();
-  if (!apiKey || !photoData) return;
+  if (!apiKey) throw new Error('Kein API-Schlüssel hinterlegt (Einstellungen ⚙︎).');
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-api-key': apiKey,
+      'anthropic-version': '2026-10-21',
+      'anthropic-beta': 'server-side-fallback-2026-07-01',
+      // Erlaubt den Aufruf direkt aus dem Browser. Der Schlüssel bleibt auf diesem Gerät.
+      'anthropic-dangerous-direct-browser-access': 'true',
+    },
+    body: JSON.stringify({
+      model: AI_MODEL,
+      max_tokens: 8000,
+      fallbacks: 'default',
+      output_config: { effort: 'low', format: { type: 'json_schema', schema } },
+      messages: [{ role: 'user', content }],
+    }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const msg = data?.error?.message || '';
+    if (res.status === 401) throw new Error('API-Schlüssel ungültig. Prüfe ihn in den Einstellungen.');
+    if (/credit balance/i.test(msg)) throw new Error('Kein Guthaben mehr auf deinem Anthropic-Konto.');
+    if (res.status === 429) throw new Error('Zu viele Anfragen. Versuch es gleich nochmal.');
+    if (res.status === 529 || res.status >= 500) throw new Error('Der KI-Dienst ist gerade überlastet. Versuch es gleich nochmal.');
+    throw new Error(`Fehler ${res.status}: ${msg || 'unbekannt'}`);
+  }
+  if (data.stop_reason === 'refusal') throw new Error('Die KI hat dieses Foto nicht bewertet. Versuch ein anderes Foto.');
+  const textBlock = (data.content || []).find(b => b.type === 'text');
+  if (!textBlock) throw new Error('Keine Antwort erhalten. Versuch es nochmal.');
+  return JSON.parse(textBlock.text);
+}
+
+async function estimatePhoto() {
+  if (!getApiKey() || !photoData) return;
   const btn = $('#photoEstimate');
   btn.disabled = true;
   btn.textContent = 'Schätze …';
@@ -743,43 +913,10 @@ async function estimatePhoto() {
     'Wenn mehrere Komponenten zu sehen sind, fasse sie zu einem Gericht zusammen.' +
     (userNote ? `\nHinweis des Nutzers: ${userNote}` : '');
   try {
-    const res = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-api-key': apiKey,
-        'anthropic-version': '2026-10-21',
-        'anthropic-beta': 'server-side-fallback-2026-07-01',
-        // Erlaubt den Aufruf direkt aus dem Browser. Der Schlüssel bleibt auf diesem Gerät.
-        'anthropic-dangerous-direct-browser-access': 'true',
-      },
-      body: JSON.stringify({
-        model: AI_MODEL,
-        max_tokens: 8000,
-        fallbacks: 'default',
-        output_config: { effort: 'low', format: { type: 'json_schema', schema: ESTIMATE_SCHEMA } },
-        messages: [{
-          role: 'user',
-          content: [
-            { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: photoData } },
-            { type: 'text', text: prompt },
-          ],
-        }],
-      }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      const msg = data?.error?.message || '';
-      if (res.status === 401) throw new Error('API-Schlüssel ungültig. Prüfe ihn in den Einstellungen.');
-      if (/credit balance/i.test(msg)) throw new Error('Kein Guthaben mehr auf deinem Anthropic-Konto.');
-      if (res.status === 429) throw new Error('Zu viele Anfragen. Versuch es gleich nochmal.');
-      if (res.status === 529 || res.status >= 500) throw new Error('Der KI-Dienst ist gerade überlastet. Versuch es gleich nochmal.');
-      throw new Error(`Fehler ${res.status}: ${msg || 'unbekannt'}`);
-    }
-    if (data.stop_reason === 'refusal') throw new Error('Die KI hat dieses Foto nicht bewertet. Versuch ein anderes Foto.');
-    const textBlock = (data.content || []).find(b => b.type === 'text');
-    if (!textBlock) throw new Error('Keine Antwort erhalten. Versuch es nochmal.');
-    const est = JSON.parse(textBlock.text);
+    const est = await callClaude([
+      { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: photoData } },
+      { type: 'text', text: prompt },
+    ], ESTIMATE_SCHEMA);
     const grams = Math.max(1, Number(est.grams) || 1);
     const per = (v) => Math.max(0, Number(v) || 0) / grams * 100;
     const food = {
@@ -822,6 +959,149 @@ $('#aiForm').addEventListener('submit', (ev) => {
   toast(key ? 'Schlüssel gespeichert' : 'Schlüssel entfernt');
   updatePhotoUI();
 });
+
+/* ---------- Verlauf: Woche / Monat ---------- */
+
+let histMode = 'week';
+let histAnchor = new Date();
+const SVGNS = 'http://www.w3.org/2000/svg';
+function svg(tag, attrs = {}, text) {
+  const n = document.createElementNS(SVGNS, tag);
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+function dayTotals(key) {
+  const entries = state.days[key];
+  if (!entries || !entries.length) return null;
+  const t = { kcal: 0, p: 0, c: 0, f: 0 };
+  for (const e of entries) {
+    const v = calc(e.per100, e.grams);
+    t.kcal += v.kcal; t.p += v.p; t.c += v.c; t.f += v.f;
+  }
+  return t;
+}
+function histRange() {
+  const a = new Date(histAnchor); a.setHours(12, 0, 0, 0);
+  let start, end;
+  if (histMode === 'week') {
+    start = new Date(a); start.setDate(a.getDate() - ((a.getDay() + 6) % 7)); // Montag
+    end = new Date(start); end.setDate(start.getDate() + 6);
+  } else {
+    start = new Date(a.getFullYear(), a.getMonth(), 1, 12);
+    end = new Date(a.getFullYear(), a.getMonth() + 1, 0, 12);
+  }
+  const days = [];
+  for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) days.push(new Date(d));
+  return { start, end, days };
+}
+function renderHistory() {
+  const { start, end, days } = histRange();
+  const g = state.goals;
+  const today = new Date(); today.setHours(12, 0, 0, 0);
+  $('#histLabel').textContent = histMode === 'week'
+    ? `${start.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })} – ${end.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}`
+    : start.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
+  $('#histNext').disabled = end >= today;
+  $('#histNext').style.visibility = end >= today ? 'hidden' : 'visible';
+
+  const rows = days.map(d => ({ d, key: dateKey(d), t: dayTotals(dateKey(d)), future: d > today }));
+  const tracked = rows.filter(r => r.t);
+
+  // Balkendiagramm
+  const W = 340, H = 170, padL = 30, padB = 20, padT = 8;
+  const plotW = W - padL, plotH = H - padB - padT;
+  const maxV = Math.max(g.kcal * 1.25, ...tracked.map(r => r.t.kcal), 100);
+  const y = v => padT + plotH - (v / maxV) * plotH;
+  const slot = plotW / rows.length;
+  const bw = Math.max(3, Math.min(26, slot - (histMode === 'week' ? 10 : 2)));
+  const chart = svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Kalorien pro Tag' });
+  const step = maxV > 3000 ? 1000 : 500;
+  for (let v = 0; v <= maxV; v += step) {
+    chart.append(svg('line', { class: 'grid', x1: padL, x2: W, y1: y(v), y2: y(v) }));
+    chart.append(svg('text', { class: 'axis', x: padL - 6, y: y(v) + 3, 'text-anchor': 'end' }, v >= 1000 ? `${v / 1000}k` : v));
+  }
+  const tip = $('#histTip');
+  rows.forEach((r, i) => {
+    const cx = padL + slot * i + slot / 2;
+    if (r.t) {
+      const h = Math.max(2, plotH - (y(r.t.kcal) - padT));
+      const x = cx - bw / 2, top = padT + plotH - h, rr = Math.min(4, bw / 2);
+      // oben abgerundet, unten gerade auf der Grundlinie
+      const d = `M${x},${padT + plotH} V${top + rr} Q${x},${top} ${x + rr},${top} H${x + bw - rr} Q${x + bw},${top} ${x + bw},${top + rr} V${padT + plotH} Z`;
+      chart.append(svg('path', { class: 'bar-mark' + (r.t.kcal > g.kcal * 1.1 ? ' over' : ''), d }));
+    }
+    const showLabel = histMode === 'week' || (i % 5 === 0) || i === rows.length - 1;
+    if (showLabel) {
+      const lbl = histMode === 'week' ? r.d.toLocaleDateString('de-DE', { weekday: 'short' }).replace('.', '') : String(r.d.getDate());
+      chart.append(svg('text', { class: 'axis', x: cx, y: H - 4, 'text-anchor': 'middle' }, lbl));
+    }
+    const hit = svg('rect', { class: 'hit', x: padL + slot * i, y: 0, width: slot, height: H - padB });
+    hit.addEventListener('click', () => {
+      const ds = r.d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
+      tip.innerHTML = '';
+      if (r.t) tip.append(el('b', {}, `${ds}: ${fmt(r.t.kcal)} kcal`), ` · E ${fmt(r.t.p)} g · K ${fmt(r.t.c)} g · F ${fmt(r.t.f)} g`);
+      else tip.append(el('b', {}, ds), r.future ? ' · liegt in der Zukunft' : ' · nichts eingetragen');
+    });
+    chart.append(hit);
+  });
+  chart.append(svg('line', { class: 'goal', x1: padL, x2: W, y1: y(g.kcal), y2: y(g.kcal) }));
+  chart.append(svg('text', { class: 'goal-label', x: W, y: y(g.kcal) - 5, 'text-anchor': 'end' }, `Ziel ${fmt(g.kcal)}`));
+  $('#histChart').replaceChildren(chart);
+  tip.textContent = tracked.length ? 'Tippe auf einen Balken für Details.' : 'In diesem Zeitraum ist noch nichts eingetragen.';
+
+  // Kennzahlen
+  const avg = k => tracked.length ? tracked.reduce((s, r) => s + r.t[k], 0) / tracked.length : 0;
+  const pastDays = rows.filter(r => !r.future).length;
+  const inGoal = tracked.filter(r => Math.abs(r.t.kcal - g.kcal) <= g.kcal * 0.1).length;
+  const stat = (cls, label, value, unit, goal) => {
+    const node = el('div', { class: 'stat ' + cls },
+      el('div', { class: 'k' }, el('i'), label),
+      el('div', { class: 'v' }, value, el('small', {}, unit)));
+    if (goal) {
+      const fill = el('div', { class: 'bar-fill' });
+      fill.style.width = Math.min(100, goal.v / goal.g * 100) + '%';
+      fill.style.background = 'var(--c, var(--accent))';
+      node.append(el('div', { class: 'bar' }, fill));
+    }
+    return node;
+  };
+  $('#histStats').replaceChildren(
+    stat('', 'Ø kcal / Tag', fmt(avg('kcal')), ` / ${fmt(g.kcal)}`, { v: avg('kcal'), g: g.kcal }),
+    stat('', 'Getrackte Tage', String(tracked.length), ` / ${pastDays}`),
+    stat('protein', 'Ø Eiweiß', fmt(avg('p')), ` / ${fmt(g.p)} g`, { v: avg('p'), g: g.p }),
+    stat('carbs', 'Ø Kohlenh.', fmt(avg('c')), ` / ${fmt(g.c)} g`, { v: avg('c'), g: g.c }),
+    stat('fat', 'Ø Fett', fmt(avg('f')), ` / ${fmt(g.f)} g`, { v: avg('f'), g: g.f }),
+    stat('', 'Im Ziel (±10 %)', String(inGoal), ` Tage`),
+  );
+
+  // Tabelle
+  const table = el('table', {},
+    el('thead', {}, el('tr', {}, ...['Tag', 'kcal', 'Eiweiß', 'KH', 'Fett'].map(h => el('th', {}, h)))));
+  const tbody = el('tbody');
+  for (const r of tracked) {
+    tbody.append(el('tr', {},
+      el('td', {}, r.d.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' })),
+      el('td', {}, fmt(r.t.kcal)), el('td', {}, fmt(r.t.p)), el('td', {}, fmt(r.t.c)), el('td', {}, fmt(r.t.f))));
+  }
+  table.append(tbody);
+  $('#histTable').replaceChildren(tracked.length ? table : el('p', { class: 'hint' }, 'Keine Einträge.'));
+}
+$('#openHistory').addEventListener('click', () => { histAnchor = new Date(currentDate); renderHistory(); openSheet('#historySheet'); });
+for (const b of $$('#historyMode .tab')) {
+  b.addEventListener('click', () => {
+    histMode = b.dataset.mode;
+    for (const x of $$('#historyMode .tab')) x.classList.toggle('active', x === b);
+    renderHistory();
+  });
+}
+function shiftHistory(dir) {
+  if (histMode === 'week') histAnchor.setDate(histAnchor.getDate() + 7 * dir);
+  else histAnchor = new Date(histAnchor.getFullYear(), histAnchor.getMonth() + dir, 1, 12);
+  renderHistory();
+}
+$('#histPrev').addEventListener('click', () => shiftHistory(-1));
+$('#histNext').addEventListener('click', () => shiftHistory(1));
 
 /* ---------- Start ---------- */
 
