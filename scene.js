@@ -9,7 +9,7 @@
   // ---------- Einstellungen ----------
   const PREF_KEY = 'makros-bg';
   const reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const DEFAULTS = { style: 'glass', anim: !reduceMotion, season: 'auto', progress: true, bright: 85 };
+  const DEFAULTS = { style: 'parallax', anim: !reduceMotion, season: 'auto', progress: true, bright: 85 };
   let prefs = loadPrefs();
   function loadPrefs() {
     try { return Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem(PREF_KEY)) || {}); } catch { return Object.assign({}, DEFAULTS); }
@@ -281,17 +281,27 @@
         tx = x; ty = by - i;
       }
       tx = Math.round(tx) + 1;
-      for (const deg of [-170, -140, -110, -75, -40, -10, 15, 160, 195]) {
-        const ang = deg * Math.PI / 180, L = 15 + Math.floor(R() * 4);
-        for (let t = 0; t < L; t++) {
-          const x = tx + Math.cos(ang) * t * 1.1;
-          const y = ty - Math.sin(ang) * t * 0.7 + 0.045 * t * t;
-          g.rect(x, y, 2, t < L * 0.5 ? 2 : 1, palm);
-          if (t > 3 && t % 2 === 0) g.rect(x, y + 1, 1, 2 + (t > L * 0.6 ? 1 : 0), palm);
+      // Wedel: gebogene Mittelrippe mit kurzen Fiederblättern nach unten
+      const palmLight = P.phase === 'day' ? '#2f7a4a' : P.t('#1e4a48');
+      const fronds = [[-1, 1.0, 0.75, 15], [1, 1.0, 0.75, 15], [-1, 1.1, 0.25, 16], [1, 1.1, 0.25, 16],
+        [-1, 0.45, 1.0, 11], [1, 0.45, 1.0, 11], [-1, 0.9, -0.15, 12], [1, 0.9, -0.15, 12]];
+      for (const [dir, sx, lift, len] of fronds) {
+        let px0 = tx, py0 = ty;
+        for (let t = 1; t <= len; t++) {
+          const x = Math.round(tx + dir * sx * t), y = Math.round(ty - lift * t + 0.035 * t * t);
+          // Lücken in der Rippe schließen
+          const steps = Math.max(Math.abs(x - px0), Math.abs(y - py0));
+          for (let k = 1; k <= steps; k++) g.px(Math.round(px0 + (x - px0) * k / steps), Math.round(py0 + (y - py0) * k / steps), palm);
+          px0 = x; py0 = y;
+          if (t < len * 0.4) g.px(x, y - 1, palmLight);
+          if (t > 1 && t < len - 1) {
+            const fl = t < len * 0.7 ? 3 : 2;
+            for (let k = 1; k <= fl; k++) g.px(x - dir * Math.floor(k / 2), y + k, t % 2 ? palm : palmLight);
+          }
         }
       }
       g.rect(tx - 2, ty - 1, 5, 3, palm);
-      g.px(tx - 1, ty + 2, P.t('#5a3a1a')); g.px(tx + 1, ty + 2, P.t('#5a3a1a'));
+      g.px(tx - 1, ty + 2, P.t('#6a4420')); g.px(tx + 1, ty + 2, P.t('#6a4420')); g.px(tx, ty + 3, P.t('#5a3a1a'));
     };
     drawPalm(10, 94, 2, 46, false);
     drawPalm(116, 96, -2, 40, true);
