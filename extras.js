@@ -5,6 +5,35 @@
 let addMode = 'day';      // 'day' = in den Tag eintragen, 'recipe' = Zutat fürs Rezept
 let recipeDraft = null;
 
+/* ---------- Löffel-Portionen für Öle, Soßen, Zucker & Co. ---------- */
+// Grammangaben pro gestrichenem/üblichem Löffel (Richtwerte)
+const SPOON_RULES = [
+  { re: /(protein|eiwei(ss|ß)|whey)[ -]?(pulver|powder|shake)|\bwhey\b|en:protein-powders/, el: 10, tl: 4, scoop: 30, label: 'Pulver' },
+  { re: /honig|honey|sirup|syrup|agave|ahorn|marmelade|konfit[uü]re|\bjam\b|gelee|en:honeys|en:syrups|en:jams/, el: 20, tl: 7, label: 'Honig/Sirup/Marmelade' },
+  { re: /zucker|sugar|s[uü](ss|ß)stoff|erythrit|xylit|en:sugars/, el: 12, tl: 4, label: 'Zucker' },
+  { re: /(öl|oel|oil)(\b|$|[^a-zäöüß])|olive|en:vegetable-oils|en:olive-oils|en:fats\b|chili ?crisp/, el: 10, tl: 4, label: 'Öl' },
+  { re: /mayo|ketchup|senf|mustard|sauce|so(ss|ß)e|dressing|remoulade|aioli|pesto|sriracha|tabasco|essig|vinegar|\bdip\b|bbq|barbecue|hoisin|teriyaki|sambal|harissa|tahin|en:sauces|en:condiments|en:dressings|en:vinegars|en:mayonnaises|en:ketchups|en:mustards/, el: 15, tl: 5, label: 'Soße' },
+  { re: /butter|margarine|nutella|nuss[- ]?nougat|aufstrich|en:spreads|en:butters|en:nut-butters/, el: 15, tl: 5, label: 'Aufstrich' },
+  { re: /\bsalz|\bsalt\b|gew[uü]rz|pfeffer|paprikapulver|zimt|curry|br[uü]he|bouillon|backpulver|kakaopulver|natron|hefe|en:spices|en:salts|en:condiments-and-spices/, el: 9, tl: 3, label: 'Gewürz' },
+];
+function spoonInfo(food) {
+  if (!food || food.isRecipe) return null;
+  const text = (food.name + ' ' + (food.cats || []).join(' ')).toLowerCase();
+  // Getränke und Hauptspeisen mit „Soße“ im Namen (z. B. „Nudeln in Tomatensoße“) nicht als Löffelware werten
+  if (/nudeln|pasta|reis |gericht|pizza|en:meals|en:beverages|getr[aä]nk|thunfisch|sardine|makrele|hering|in [öo]l|ohne zucker|zuckerfrei|zuckermais|zuckerschote|melone|wurst|salami|schinken|keks|milch|brezel|croissant|kuchen|zopf|brot|br[oö]tchen|joghurt|quark|skyr|eis\b|riegel|chips/.test(text)) return null;
+  for (const r of SPOON_RULES) if (r.re.test(text)) return r;
+  return null;
+}
+function defaultGrams(food) {
+  if (food.lastGrams) return food.lastGrams;
+  const sp = spoonInfo(food);
+  if (sp) {
+    if (food.serving && food.serving <= 60) return food.serving;
+    return sp.scoop || sp.el;
+  }
+  return food.serving || 100;
+}
+
 /* ---------- Vibration ---------- */
 // Android & Co.: navigator.vibrate. iPhone (Safari ab iOS 18): ein unsichtbarer Schalter löst ein kurzes „Tick“ aus.
 const hapticSwitch = (() => {

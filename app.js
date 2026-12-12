@@ -367,7 +367,7 @@ async function lookupBarcode(code) {
     const known = state.foods['bc:' + code];
     if (known) { openAmount(known); return; }
 
-    const fields = 'product_name,product_name_de,brands,nutriments,serving_quantity,image_front_small_url';
+    const fields = 'product_name,product_name_de,brands,nutriments,serving_quantity,image_front_small_url,categories_tags';
     const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=${fields}`);
     if (res.status === 404) throw new Error('notfound');
     if (!res.ok) throw new Error('http ' + res.status);
@@ -415,6 +415,7 @@ function foodFromOFF(code, p) {
     brand: prettyBrand(p.brands).split(',')[0],
     img: p.image_front_small_url || '',
     serving: serving > 0 ? serving : null,
+    cats: (p.categories_tags || []).filter(t => /^(en|de):/.test(t)).slice(-8),
     per100: {
       kcal: isNaN(kcal) ? 0 : kcal,
       p: isNaN(pr) ? 0 : pr,
@@ -551,7 +552,7 @@ async function searchOFF(textWords, storeWords, seq) {
   let q = textWords.join(' ');
   if (storeWords.length) q += ' ' + storeWords.map(s => `stores:${s}`).join(' ');
   q += ' nutriments.energy-kcal_100g:>0';
-  const fields = 'code,product_name,product_name_de,brands,stores,nutriments,serving_quantity,image_front_small_url';
+  const fields = 'code,product_name,product_name_de,brands,stores,nutriments,serving_quantity,image_front_small_url,categories_tags';
   try {
     const res = await fetch(`https://search.openfoodfacts.org/search?q=${encodeURIComponent(q)}&langs=de&page_size=25&fields=${fields}`);
     if (!res.ok) throw new Error('http ' + res.status);
@@ -613,10 +614,18 @@ function showFoodHead(food) {
   const chips = $('#portionChips');
   chips.replaceChildren();
   const opts = [];
-  if (food.serving) opts.push([`1 ${food.servingName || 'Portion'} (${fmt(food.serving)} g)`, food.serving]);
-  if (food.serving && food.servingName) opts.push([`2 Stück (${fmt(food.serving * 2)} g)`, food.serving * 2]);
+  const sp = spoonInfo(food);
+  const spoonUnit = food.servingName === 'EL' || food.servingName === 'TL';
+  if (sp && !spoonUnit) {
+    opts.push([`1 TL (${fmt(sp.tl)} g)`, sp.tl], [`1 EL (${fmt(sp.el)} g)`, sp.el], [`2 EL (${fmt(sp.el * 2)} g)`, sp.el * 2]);
+    if (sp.scoop) opts.unshift([`1 Messlöffel (${fmt(sp.scoop)} g)`, sp.scoop]);
+  }
+  if (food.serving && !(sp && food.serving > 80)) opts.push([`1 ${food.servingName || 'Portion'} (${fmt(food.serving)} g)`, food.serving]);
+  if (food.serving && food.servingName) opts.push([`2 ${spoonUnit ? food.servingName : 'Stück'} (${fmt(food.serving * 2)} g)`, food.serving * 2]);
   if (food.lastGrams && food.lastGrams !== food.serving) opts.push([`Wie zuletzt (${fmt(food.lastGrams)} g)`, food.lastGrams]);
-  for (const g of [50, 100, 150, 200]) opts.push([`${g} g`, g]);
+  for (const g of sp ? [5, 10, 20, 50] : [50, 100, 150, 200]) opts.push([`${g} g`, g]);
+  $('#spoonHint').textContent = sp ? `1 EL ≈ ${fmt(sp.el)} g · 1 TL ≈ ${fmt(sp.tl)} g (${sp.label})` : '';
+  $('#spoonHint').hidden = !sp;
   for (const [label, g] of opts) {
     chips.append(el('button', { type: 'button', class: 'chip', onclick: () => { $('#grams').value = g; updatePreview(); } }, label));
   }
@@ -632,7 +641,7 @@ function openAmount(food) {
   $('#mealLabel').hidden = addMode === 'recipe';
   if (addMode === 'recipe') $('#amountSubmit').textContent = 'Als Zutat hinzufügen';
   showFoodHead(food);
-  $('#grams').value = food.lastGrams || food.serving || 100;
+  $('#grams').value = defaultGrams(food);
   fillMealSelect(targetMeal);
   updatePreview();
   openSheet('#amountSheet');
