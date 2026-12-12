@@ -127,7 +127,7 @@
     scene() {
       const pref = localStorage.getItem(SCENE_KEY) || 'auto';
       if (pref !== 'auto') return pref;
-      return getPlace()?.type || 'town';
+      return getPlace()?.type || 'city'; // Ohne Standort: Stadt als Beispiel
     },
     scenePref: () => localStorage.getItem(SCENE_KEY) || 'auto',
     setScene(p) { localStorage.setItem(SCENE_KEY, p); body.dataset.scenePref = p + Date.now(); },

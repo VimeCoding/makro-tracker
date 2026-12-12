@@ -1293,7 +1293,7 @@ for (const b of $$('#skyMode .tab')) b.classList.toggle('active', b.dataset.sky 
       ? `Der Himmel folgt der Tageszeit und dem Wetter an deinem Ort (Open-Meteo).${place?.name ? ` Erkannt: ${place.name}, Szene „${{ city: 'Großstadt', beach: 'Strand', town: 'Kleinstadt' }[place.type]}“.` : ''}`
       : 'Der Himmel folgt der Tageszeit. Für Sonne, Wolken oder Regen braucht die App deinen ungefähren Standort.';
 }
-$('#sceneSelect').addEventListener('change', (ev) => { Sky.setScene(ev.target.value); updateSkySettings(); });
+$('#sceneSelect').addEventListener('change', (ev) => { Sky.setScene(ev.target.value); updateSkySettings(); updateLocHint(); });
 for (const b of $$('#skyMode .tab')) b.addEventListener('click', () => { Sky.setMode(b.dataset.sky); updateSkySettings(); });
 $('#skyLocBtn').addEventListener('click', async () => {
   if (Sky.hasLocation()) { Sky.forgetLocation(); updateSkySettings(); toast('Standort entfernt'); return; }
@@ -1305,11 +1305,32 @@ $('#skyLocBtn').addEventListener('click', async () => {
     toast(e.message);
   }
   updateSkySettings();
+  updateLocHint();
 });
+
+/* ---------- Hinweis Standort (kein Pop-up, nur eine dezente Karte) ---------- */
+const HINT_KEY = 'makros-lochint';
+function updateLocHint() {
+  const show = !!window.Sky && Sky.mode() !== 'off' && !Sky.hasLocation() && Sky.scenePref() === 'auto' && !localStorage.getItem(HINT_KEY);
+  $('#locHint').hidden = !show;
+}
+function dismissLocHint() { localStorage.setItem(HINT_KEY, '1'); updateLocHint(); }
+$('#locHintGo').addEventListener('click', () => {
+  $('#openSettings').click();
+  setTimeout(() => {
+    const btn = $('#skyLocBtn');
+    btn.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    btn.classList.add('pulse');
+    setTimeout(() => btn.classList.remove('pulse'), 2600);
+  }, 250);
+});
+$('#locHintLater').addEventListener('click', () => { dismissLocHint(); toast('Du findest das jederzeit unter Einstellungen › Hintergrund'); });
+$('#locHintClose').addEventListener('click', dismissLocHint);
 
 /* ---------- Start ---------- */
 
 render();
+updateLocHint();
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') render();
   else stopScanner();
