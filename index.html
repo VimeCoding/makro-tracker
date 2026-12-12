@@ -12,10 +12,11 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=5">
+  <link rel="stylesheet" href="styles.css?v=6">
 </head>
 <body>
   <div id="sky" aria-hidden="true">
+    <canvas id="scene" width="128" height="100"></canvas>
     <div class="sky-glow"></div>
     <div class="sky-stars"></div>
     <div class="sky-clouds c1"></div>
@@ -204,6 +205,15 @@
           <button type="button" class="tab" data-sky="off">Schlicht</button>
         </div>
         <p class="hint" id="skyHint"></p>
+        <label id="sceneLabel">Szene
+          <select id="sceneSelect">
+            <option value="auto">Automatisch nach Ort</option>
+            <option value="city">Großstadt</option>
+            <option value="beach">Strand</option>
+            <option value="town">Kleinstadt mit Garten</option>
+            <option value="none">Keine Szene, nur Himmel</option>
+          </select>
+        </label>
         <button class="btn full" type="button" id="skyLocBtn">Standort fürs Wetter freigeben</button>
       </div>
       <div class="form">
@@ -249,9 +259,10 @@
 
   <div class="toast" id="toast" hidden></div>
 
-  <script src="lib/html5-qrcode.min.js?v=5"></script>
-  <script src="sky.js?v=5"></script>
-  <script src="generic-foods.js?v=5"></script>
-  <script src="app.js?v=5"></script>
+  <script src="lib/html5-qrcode.min.js?v=6"></script>
+  <script src="sky.js?v=6"></script>
+  <script src="scene.js?v=6"></script>
+  <script src="generic-foods.js?v=6"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>

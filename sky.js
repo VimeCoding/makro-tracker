@@ -4,6 +4,8 @@
   const LOC_KEY = 'makros-loc';
   const WX_KEY = 'makros-wx';
   const MODE_KEY = 'makros-sky';
+  const SCENE_KEY = 'makros-scene';
+  const PLACE_KEY = 'makros-place';
   const DEFAULT_LOC = { lat: 51.2, lon: 10.4 }; // Mitte Deutschlands, solange kein Standort freigegeben ist
 
   const body = document.body;
@@ -97,8 +99,39 @@
     if (meta) meta.content = getComputedStyle(body).getPropertyValue('--sky-top').trim() || '#08080a';
   }
 
+  function getPlace() {
+    try { return JSON.parse(localStorage.getItem(PLACE_KEY)) || null; } catch { return null; }
+  }
+  // Ortstyp über OpenStreetMap bestimmen: Großstadt, Insel/Küste oder Kleinstadt
+  async function detectPlace(loc) {
+    try {
+      const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${loc.lat}&lon=${loc.lon}&zoom=10&extratags=1&accept-language=de`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('http ' + res.status);
+      const d = await res.json();
+      const a = d.address || {};
+      const pop = parseInt(String(d.extratags?.population || '').replace(/\D/g, ''), 10) || 0;
+      let type = 'town';
+      if (a.island || a.archipelago || d.addresstype === 'island') type = 'beach';
+      else if (pop >= 100000 || (d.addresstype === 'city' && !pop)) type = 'city';
+      const name = a.city || a.town || a.village || a.municipality || a.island || d.name || '';
+      localStorage.setItem(PLACE_KEY, JSON.stringify({ lat: loc.lat, lon: loc.lon, type, name, pop }));
+    } catch (e) {
+      console.warn('Ort nicht erkannt', e);
+    }
+    body.dataset.scenePref = (localStorage.getItem(SCENE_KEY) || 'auto') + Date.now();
+  }
+
   // Für die Einstellungen
   window.Sky = {
+    scene() {
+      const pref = localStorage.getItem(SCENE_KEY) || 'auto';
+      if (pref !== 'auto') return pref;
+      return getPlace()?.type || 'town';
+    },
+    scenePref: () => localStorage.getItem(SCENE_KEY) || 'auto',
+    setScene(p) { localStorage.setItem(SCENE_KEY, p); body.dataset.scenePref = p + Date.now(); },
+    place: getPlace,
     update,
     hasLocation: () => !!getLoc(),
     mode: () => localStorage.getItem(MODE_KEY) || 'dynamic',
@@ -110,17 +143,21 @@
           // Auf ca. 10 km gerundet: reicht fürs Wetter und verrät nicht deine genaue Adresse
           const loc = { lat: Math.round(pos.coords.latitude * 10) / 10, lon: Math.round(pos.coords.longitude * 10) / 10 };
           localStorage.setItem(LOC_KEY, JSON.stringify(loc));
-          refreshWeather(true).then(() => resolve(loc));
+          Promise.all([refreshWeather(true), detectPlace(loc)]).then(() => resolve(loc));
         }, (err) => reject(new Error(err.code === 1
           ? 'Standortzugriff abgelehnt. Du kannst ihn in den iPhone-Einstellungen unter Safari > Standort erlauben.'
           : 'Standort konnte nicht ermittelt werden.')), { maximumAge: 3600000, timeout: 15000 });
       });
     },
-    forgetLocation() { localStorage.removeItem(LOC_KEY); localStorage.removeItem(WX_KEY); update(); },
+    forgetLocation() {
+      localStorage.removeItem(LOC_KEY); localStorage.removeItem(WX_KEY); localStorage.removeItem(PLACE_KEY);
+      update(); body.dataset.scenePref = 'reset' + Date.now();
+    },
   };
 
   update();
   refreshWeather(false);
+  if (getLoc() && !getPlace()) detectPlace(getLoc());
   setInterval(update, 5 * 60000);
   setInterval(() => refreshWeather(false), 30 * 60000);
   document.addEventListener('visibilitychange', () => {

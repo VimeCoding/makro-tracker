@@ -341,3 +341,19 @@ body[data-phase="dawn"][data-weather="rain"], body[data-phase="dusk"][data-weath
 body[data-phase="dawn"][data-weather="cloudy"], body[data-phase="dusk"][data-weather="cloudy"] { --sky-low: #8a6a70; --glow: rgba(255, 180, 120, .2); --cloud: rgba(140, 120, 140, .6); }
 body[data-phase="night"][data-weather="cloudy"], body[data-phase="night"][data-weather="rain"] { --sky-mid: #111522; --glow: transparent; }
 #skyMode .tab { font-size: 13px; }
+
+/* ---------- Pixel-Szene ---------- */
+#scene { display: none; }
+body[data-scene] #scene {
+  display: block; position: absolute; top: 0; left: 0; width: 100%; height: 280px;
+  object-fit: cover; object-position: center bottom;
+  image-rendering: pixelated; image-rendering: crisp-edges;
+  -webkit-mask-image: linear-gradient(#000 78%, transparent); mask-image: linear-gradient(#000 78%, transparent);
+}
+body[data-scene] #sky { background: var(--bg); }
+body[data-scene] .sky-glow, body[data-scene] .sky-stars, body[data-scene] .sky-clouds { display: none; }
+body[data-scene] .sky-rain { -webkit-mask-image: linear-gradient(#000 60%, transparent 90%); mask-image: linear-gradient(#000 60%, transparent 90%); }
+body[data-scene] .summary { margin-top: 150px; }
+body[data-scene] .topbar { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+body[data-scene] .icon-btn:not(.ghost) { background: rgba(10, 10, 14, .55); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+body[data-scene] .day-label, body[data-scene] .brand { text-shadow: 0 2px 0 rgba(0,0,0,.45), 0 0 14px rgba(0,0,0,.5); }

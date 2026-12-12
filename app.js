@@ -1111,13 +1111,17 @@ function updateSkySettings() {
   for (const b of $$('#skyMode .tab')) b.classList.toggle('active', b.dataset.sky === mode);
   const has = Sky.hasLocation();
   $('#skyLocBtn').hidden = mode === 'off';
+  $('#sceneLabel').hidden = mode === 'off';
+  $('#sceneSelect').value = Sky.scenePref();
+  const place = Sky.place();
   $('#skyLocBtn').textContent = has ? 'Standort entfernen' : 'Standort fürs Wetter freigeben';
   $('#skyHint').textContent = mode === 'off'
     ? 'Schlichter dunkler Hintergrund.'
     : has
-      ? 'Der Himmel folgt der Tageszeit und dem aktuellen Wetter an deinem Ort (Daten von Open-Meteo).'
+      ? `Der Himmel folgt der Tageszeit und dem Wetter an deinem Ort (Open-Meteo).${place?.name ? ` Erkannt: ${place.name}, Szene „${{ city: 'Großstadt', beach: 'Strand', town: 'Kleinstadt' }[place.type]}“.` : ''}`
       : 'Der Himmel folgt der Tageszeit. Für Sonne, Wolken oder Regen braucht die App deinen ungefähren Standort.';
 }
+$('#sceneSelect').addEventListener('change', (ev) => { Sky.setScene(ev.target.value); updateSkySettings(); });
 for (const b of $$('#skyMode .tab')) b.addEventListener('click', () => { Sky.setMode(b.dataset.sky); updateSkySettings(); });
 $('#skyLocBtn').addEventListener('click', async () => {
   if (Sky.hasLocation()) { Sky.forgetLocation(); updateSkySettings(); toast('Standort entfernt'); return; }
