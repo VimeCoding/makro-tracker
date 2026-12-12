@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=6">
+  <link rel="stylesheet" href="styles.css?v=7">
 </head>
 <body>
   <div id="sky" aria-hidden="true">
@@ -68,6 +68,19 @@
           <div class="macro-val" id="fVal">0 / 0 g</div>
           <div class="bar"><div class="bar-fill" id="fBar"></div></div>
         </div>
+      </div>
+    </section>
+
+    <section class="card water" id="waterCard">
+      <div class="water-head">
+        <span class="meal-icon" aria-hidden="true">💧</span>
+        <span class="meal-title">Wasser</span>
+        <span class="water-val" id="waterVal">0 / 2,5 l</span>
+      </div>
+      <div class="glasses" id="glasses"></div>
+      <div class="water-actions">
+        <button class="btn water-minus" id="waterMinus" aria-label="Ein Glas weniger">−</button>
+        <button class="btn water-plus" id="waterPlus">+ 250 ml</button>
       </div>
     </section>
 
@@ -183,6 +196,11 @@
       </div>
       <form id="goalsForm" class="form">
         <p class="section-title">Tagesziele</p>
+        <div class="tabs small-tabs" id="goalMode">
+          <button type="button" class="tab" data-gm="same">Jeden Tag gleich</button>
+          <button type="button" class="tab" data-gm="week">Je Wochentag</button>
+        </div>
+        <div class="weekday-chips" id="weekdayChips" hidden></div>
         <div class="grid4">
           <label>kcal<input name="kcal" inputmode="numeric"></label>
           <label>Eiweiß g<input name="p" inputmode="numeric"></label>
@@ -190,7 +208,21 @@
           <label>Fett g<input name="f" inputmode="numeric"></label>
         </div>
         <p class="hint" id="goalsHint"></p>
+        <button class="btn full" type="button" id="copyGoals" hidden>Diese Ziele für alle Tage übernehmen</button>
         <button class="btn primary full" type="submit">Ziele speichern</button>
+      </form>
+      <form id="waterForm" class="form">
+        <p class="section-title">Wasser</p>
+        <div class="grid2">
+          <label>Tagesziel in ml<input name="goal" inputmode="numeric"></label>
+          <label>Glasgröße in ml<input name="glass" inputmode="numeric"></label>
+        </div>
+        <button class="btn primary full" type="submit">Wasser-Einstellungen speichern</button>
+      </form>
+      <form id="mealNamesForm" class="form">
+        <p class="section-title">Mahlzeiten umbenennen</p>
+        <div class="grid2" id="mealNameInputs"></div>
+        <button class="btn primary full" type="submit">Namen speichern</button>
       </form>
       <form class="form" id="aiForm">
         <p class="section-title">Foto-Schätzung (KI)</p>
@@ -259,10 +291,10 @@
 
   <div class="toast" id="toast" hidden></div>
 
-  <script src="lib/html5-qrcode.min.js?v=6"></script>
-  <script src="sky.js?v=6"></script>
-  <script src="scene.js?v=6"></script>
-  <script src="generic-foods.js?v=6"></script>
-  <script src="app.js?v=6"></script>
+  <script src="lib/html5-qrcode.min.js?v=7"></script>
+  <script src="sky.js?v=7"></script>
+  <script src="scene.js?v=7"></script>
+  <script src="generic-foods.js?v=7"></script>
+  <script src="app.js?v=7"></script>
 </body>
 </html>

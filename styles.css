@@ -357,3 +357,27 @@ body[data-scene] .summary { margin-top: 150px; }
 body[data-scene] .topbar { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
 body[data-scene] .icon-btn:not(.ghost) { background: rgba(10, 10, 14, .55); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 body[data-scene] .day-label, body[data-scene] .brand { text-shadow: 0 2px 0 rgba(0,0,0,.45), 0 0 14px rgba(0,0,0,.5); }
+
+/* Wasser */
+.water { padding: 14px 16px; }
+.water-head { display: flex; align-items: center; gap: 10px; }
+.water-val { margin-left: auto; font-weight: 800; font-variant-numeric: tabular-nums; }
+.glasses { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+.glass {
+  width: 26px; height: 32px; border: 2px solid #2f6f8f; border-top-width: 0; border-radius: 3px 3px 8px 8px;
+  background: transparent; padding: 0; position: relative; overflow: hidden;
+}
+.glass::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: #38bdf8; transition: height .3s; }
+.glass.full { border-color: #38bdf8; }
+.glass.full::after { height: 80%; }
+.glass.half::after { height: 40%; }
+.water-actions { display: grid; grid-template-columns: 56px 1fr; gap: 8px; }
+.water-plus { background: #0e7490; color: #fff; }
+.water-minus { font-size: 22px; }
+.water-done .water-val { color: #38bdf8; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.weekday-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.weekday-chips .chip.active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.weekday-chips .chip.custom::after { content: "•"; margin-left: 3px; }
+.chart .goal-tick { stroke: var(--text); stroke-width: 1.5; opacity: .7; }
+.stat.water { --c: #38bdf8; grid-column: span 2; }

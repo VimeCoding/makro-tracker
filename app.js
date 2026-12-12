@@ -11,15 +11,35 @@ const MEALS = [
 ];
 const DEFAULT_GOALS = { kcal: 2200, p: 150, c: 230, f: 75 };
 
+function normalizeState(s = {}) {
+  return {
+    goals: { ...DEFAULT_GOALS, ...s.goals },
+    weekGoalsOn: !!s.weekGoalsOn,
+    weekGoals: s.weekGoals || {},          // Wochentag (0 = Sonntag) -> Ziele
+    days: s.days || {},
+    foods: s.foods || {},
+    water: s.water || {},                  // Datum -> ml
+    waterGoal: s.waterGoal || 2500,
+    glass: s.glass || 250,
+    mealNames: s.mealNames || {},
+  };
+}
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const s = JSON.parse(raw);
-      return { goals: { ...DEFAULT_GOALS, ...s.goals }, days: s.days || {}, foods: s.foods || {} };
-    }
+    if (raw) return normalizeState(JSON.parse(raw));
   } catch (e) { console.error(e); }
-  return { goals: { ...DEFAULT_GOALS }, days: {}, foods: {} };
+  return normalizeState();
+}
+function goalsFor(date) {
+  if (state.weekGoalsOn) {
+    const g = state.weekGoals[date.getDay()];
+    if (g) return { ...state.goals, ...g };
+  }
+  return state.goals;
+}
+function mealName(id) {
+  return (state.mealNames[id] || '').trim() || MEALS.find(m => m.id === id).name;
 }
 let state = loadState();
 function save() {
@@ -114,7 +134,7 @@ function render() {
     const v = calc(e.per100, e.grams);
     total.kcal += v.kcal; total.p += v.p; total.c += v.c; total.f += v.f;
   }
-  const g = state.goals;
+  const g = goalsFor(currentDate);
 
   // Ring
   const ring = $('#kcalRing');
@@ -134,6 +154,8 @@ function render() {
     bar.style.width = (g[m] > 0 ? Math.min(total[m] / g[m], 1) * 100 : 0) + '%';
     bar.classList.toggle('over', g[m] > 0 && total[m] > g[m] * 1.05);
   }
+
+  renderWater();
 
   // Mahlzeiten
   const wrap = $('#meals');
@@ -159,9 +181,9 @@ function render() {
     wrap.append(el('section', { class: 'card meal' },
       el('div', { class: 'meal-head' },
         el('span', { class: 'meal-icon', 'aria-hidden': 'true' }, meal.icon),
-        el('span', { class: 'meal-title' }, meal.name),
+        el('span', { class: 'meal-title' }, mealName(meal.id)),
         el('span', { class: 'meal-kcal' }, items.length ? `${fmt(kcal)} kcal` : ''),
-        el('button', { class: 'add-btn', 'aria-label': `${meal.name} hinzufügen`, onclick: () => openAdd(meal.id) }, '+')),
+        el('button', { class: 'add-btn', 'aria-label': `${mealName(meal.id)} hinzufügen`, onclick: () => openAdd(meal.id) }, '+')),
       items.length ? list : el('div', { class: 'empty' }, 'Noch nichts eingetragen')));
   }
 }
@@ -191,7 +213,7 @@ let activeTab = 'scan';
 
 function openAdd(mealId) {
   targetMeal = mealId || defaultMeal();
-  $('#addTitle').textContent = `${MEALS.find(m => m.id === targetMeal).name}: hinzufügen`;
+  $('#addTitle').textContent = `${mealName(targetMeal)}: hinzufügen`;
   openSheet('#addSheet');
   switchTab(activeTab);
 }
@@ -565,7 +587,7 @@ let editingEntry = null;
 function fillMealSelect(selected) {
   const sel = $('#mealSelect');
   sel.replaceChildren(...MEALS.map(m => {
-    const o = el('option', { value: m.id }, m.name);
+    const o = el('option', { value: m.id }, mealName(m.id));
     if (m.id === selected) o.selected = true;
     return o;
   }));
@@ -730,13 +752,108 @@ $('#deleteEntry').addEventListener('click', () => {
   deleteEntry(id);
 });
 
+/* ---------- Wasser ---------- */
+function fmtL(ml) { return fmt(ml / 1000, 2); }
+function renderWater() {
+  const key = dateKey(currentDate);
+  const ml = state.water[key] || 0;
+  const goal = state.waterGoal, glass = state.glass;
+  $('#waterVal').textContent = `${fmtL(ml)} / ${fmtL(goal)} l`;
+  $('#waterCard').classList.toggle('water-done', ml >= goal);
+  $('#waterPlus').textContent = `+ ${fmt(glass)} ml`;
+  const n = Math.max(1, Math.min(20, Math.ceil(goal / glass)));
+  const wrap = $('#glasses');
+  wrap.replaceChildren();
+  for (let i = 0; i < n; i++) {
+    const fill = Math.max(0, Math.min(1, (ml - i * glass) / glass));
+    const g = el('button', {
+      class: 'glass' + (fill >= 1 ? ' full' : fill > 0 ? ' half' : ''),
+      'aria-label': `${i + 1} ${i ? 'Gläser' : 'Glas'}`,
+      onclick: () => setWater(fill >= 1 && ml < (i + 2) * glass ? i * glass : (i + 1) * glass),
+    });
+    wrap.append(g);
+  }
+}
+function setWater(ml) {
+  const key = dateKey(currentDate);
+  ml = Math.max(0, Math.round(ml));
+  if (ml) state.water[key] = ml; else delete state.water[key];
+  save();
+  renderWater();
+}
+$('#waterPlus').addEventListener('click', () => {
+  if (navigator.vibrate) navigator.vibrate(15);
+  setWater((state.water[dateKey(currentDate)] || 0) + state.glass);
+});
+$('#waterMinus').addEventListener('click', () => setWater((state.water[dateKey(currentDate)] || 0) - state.glass));
+
 /* ---------- Einstellungen ---------- */
 
-$('#openSettings').addEventListener('click', () => {
+const WEEKDAYS = [[1, 'Mo'], [2, 'Di'], [3, 'Mi'], [4, 'Do'], [5, 'Fr'], [6, 'Sa'], [0, 'So']];
+let goalDraft = null;   // Arbeitskopie beim Bearbeiten
+let goalDay = 1;
+
+function readGoalInputs() {
   const form = $('#goalsForm');
-  for (const k of ['kcal', 'p', 'c', 'f']) form.elements[k].value = state.goals[k];
+  const g = {};
+  for (const k of ['kcal', 'p', 'c', 'f']) {
+    const v = parseNum(form.elements[k].value);
+    if (isNaN(v) || v < 0) return null;
+    g[k] = v;
+  }
+  return g;
+}
+function writeGoalInputs(g) {
+  const form = $('#goalsForm');
+  for (const k of ['kcal', 'p', 'c', 'f']) form.elements[k].value = round(g[k]);
   updateGoalsHint();
+}
+function stashCurrentGoals() {
+  const g = readGoalInputs();
+  if (!g) return;
+  if (goalDraft.on) goalDraft.week[goalDay] = g; else goalDraft.goals = g;
+}
+function renderGoalUI() {
+  for (const b of $$('#goalMode .tab')) b.classList.toggle('active', (b.dataset.gm === 'week') === goalDraft.on);
+  $('#weekdayChips').hidden = !goalDraft.on;
+  $('#copyGoals').hidden = !goalDraft.on;
+  if (goalDraft.on) {
+    $('#weekdayChips').replaceChildren(...WEEKDAYS.map(([d, label]) => el('button', {
+      type: 'button',
+      class: 'chip' + (d === goalDay ? ' active' : '') + (goalDraft.week[d] ? ' custom' : ''),
+      onclick: () => { stashCurrentGoals(); goalDay = d; renderGoalUI(); },
+    }, label)));
+    writeGoalInputs(goalDraft.week[goalDay] || goalDraft.goals);
+  } else {
+    writeGoalInputs(goalDraft.goals);
+  }
+}
+for (const b of $$('#goalMode .tab')) {
+  b.addEventListener('click', () => {
+    stashCurrentGoals();
+    goalDraft.on = b.dataset.gm === 'week';
+    goalDay = new Date().getDay();
+    renderGoalUI();
+  });
+}
+$('#copyGoals').addEventListener('click', () => {
+  const g = readGoalInputs();
+  if (!g) { toast('Bitte alle Ziele als Zahl eingeben.'); return; }
+  for (const [d] of WEEKDAYS) goalDraft.week[d] = { ...g };
+  goalDraft.goals = { ...g };
+  renderGoalUI();
+  toast('Für alle Wochentage übernommen');
+});
+
+$('#openSettings').addEventListener('click', () => {
+  goalDraft = { on: state.weekGoalsOn, goals: { ...state.goals }, week: JSON.parse(JSON.stringify(state.weekGoals)) };
+  goalDay = new Date().getDay();
+  renderGoalUI();
   $('#apiKey').value = getApiKey();
+  $('#waterForm').elements.goal.value = state.waterGoal;
+  $('#waterForm').elements.glass.value = state.glass;
+  $('#mealNameInputs').replaceChildren(...MEALS.map(m => el('label', {}, `${m.icon} ${m.name}`,
+    el('input', { name: m.id, value: state.mealNames[m.id] || '', placeholder: m.name, maxlength: '24' }))));
   updateSkySettings();
   openSheet('#settingsSheet');
 });
@@ -750,18 +867,35 @@ function updateGoalsHint() {
 $('#goalsForm').addEventListener('input', updateGoalsHint);
 $('#goalsForm').addEventListener('submit', (ev) => {
   ev.preventDefault();
-  const form = ev.target;
-  const goals = {};
-  for (const k of ['kcal', 'p', 'c', 'f']) {
-    const v = parseNum(form.elements[k].value);
-    if (isNaN(v) || v < 0) { toast('Bitte alle Ziele als Zahl eingeben.'); return; }
-    goals[k] = v;
-  }
-  state.goals = goals;
+  if (!readGoalInputs()) { toast('Bitte alle Ziele als Zahl eingeben.'); return; }
+  stashCurrentGoals();
+  state.weekGoalsOn = goalDraft.on;
+  state.goals = goalDraft.goals;
+  state.weekGoals = goalDraft.week;
   save();
   render();
-  closeSheet('#settingsSheet');
-  toast('Ziele gespeichert');
+  toast(goalDraft.on ? 'Ziele je Wochentag gespeichert' : 'Ziele gespeichert');
+});
+
+$('#waterForm').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const goal = parseNum(ev.target.elements.goal.value), glass = parseNum(ev.target.elements.glass.value);
+  if (!(goal > 0) || !(glass > 0)) { toast('Bitte Ziel und Glasgröße in ml eingeben.'); return; }
+  state.waterGoal = goal; state.glass = glass;
+  save(); render();
+  toast('Wasser-Einstellungen gespeichert');
+});
+
+$('#mealNamesForm').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const names = {};
+  for (const m of MEALS) {
+    const v = ev.target.elements[m.id].value.trim();
+    if (v) names[m.id] = v;
+  }
+  state.mealNames = names;
+  save(); render();
+  toast('Namen gespeichert');
 });
 
 $('#exportBtn').addEventListener('click', async () => {
@@ -788,7 +922,7 @@ $('#importFile').addEventListener('change', async (ev) => {
     const data = JSON.parse(await file.text());
     if (!data || typeof data.days !== 'object') throw new Error('format');
     if (!confirm('Backup importieren? Deine aktuellen Daten werden dabei ersetzt.')) return;
-    state = { goals: { ...DEFAULT_GOALS, ...data.goals }, days: data.days || {}, foods: data.foods || {} };
+    state = normalizeState(data);
     save();
     render();
     closeSheet('#settingsSheet');
@@ -998,7 +1132,6 @@ function histRange() {
 }
 function renderHistory() {
   const { start, end, days } = histRange();
-  const g = state.goals;
   const today = new Date(); today.setHours(12, 0, 0, 0);
   $('#histLabel').textContent = histMode === 'week'
     ? `${start.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })} – ${end.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}`
@@ -1006,13 +1139,17 @@ function renderHistory() {
   $('#histNext').disabled = end >= today;
   $('#histNext').style.visibility = end >= today ? 'hidden' : 'visible';
 
-  const rows = days.map(d => ({ d, key: dateKey(d), t: dayTotals(dateKey(d)), future: d > today }));
+  const rows = days.map(d => ({ d, key: dateKey(d), t: dayTotals(dateKey(d)), g: goalsFor(d), future: d > today }));
   const tracked = rows.filter(r => r.t);
+  // Durchschnittliches Ziel der getrackten Tage (bei Zielen je Wochentag unterschiedlich)
+  const avgGoal = k => (tracked.length ? tracked : rows).reduce((s, r) => s + r.g[k], 0) / (tracked.length || rows.length);
+  const g = { kcal: avgGoal('kcal'), p: avgGoal('p'), c: avgGoal('c'), f: avgGoal('f') };
+  const varying = state.weekGoalsOn && new Set(rows.map(r => r.g.kcal)).size > 1;
 
   // Balkendiagramm
   const W = 340, H = 170, padL = 30, padB = 20, padT = 8;
   const plotW = W - padL, plotH = H - padB - padT;
-  const maxV = Math.max(g.kcal * 1.25, ...tracked.map(r => r.t.kcal), 100);
+  const maxV = Math.max(...rows.map(r => r.g.kcal * 1.25), ...tracked.map(r => r.t.kcal), 100);
   const y = v => padT + plotH - (v / maxV) * plotH;
   const slot = plotW / rows.length;
   const bw = Math.max(3, Math.min(26, slot - (histMode === 'week' ? 10 : 2)));
@@ -1030,7 +1167,7 @@ function renderHistory() {
       const x = cx - bw / 2, top = padT + plotH - h, rr = Math.min(4, bw / 2);
       // oben abgerundet, unten gerade auf der Grundlinie
       const d = `M${x},${padT + plotH} V${top + rr} Q${x},${top} ${x + rr},${top} H${x + bw - rr} Q${x + bw},${top} ${x + bw},${top + rr} V${padT + plotH} Z`;
-      chart.append(svg('path', { class: 'bar-mark' + (r.t.kcal > g.kcal * 1.1 ? ' over' : ''), d }));
+      chart.append(svg('path', { class: 'bar-mark' + (r.t.kcal > r.g.kcal * 1.1 ? ' over' : ''), d }));
     }
     const showLabel = histMode === 'week' || (i % 5 === 0) || i === rows.length - 1;
     if (showLabel) {
@@ -1041,20 +1178,31 @@ function renderHistory() {
     hit.addEventListener('click', () => {
       const ds = r.d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
       tip.innerHTML = '';
-      if (r.t) tip.append(el('b', {}, `${ds}: ${fmt(r.t.kcal)} kcal`), ` · E ${fmt(r.t.p)} g · K ${fmt(r.t.c)} g · F ${fmt(r.t.f)} g`);
+      const w = state.water[r.key];
+      if (r.t) tip.append(el('b', {}, `${ds}: ${fmt(r.t.kcal)} / ${fmt(r.g.kcal)} kcal`), ` · E ${fmt(r.t.p)} g · K ${fmt(r.t.c)} g · F ${fmt(r.t.f)} g${w ? ` · 💧 ${fmtL(w)} l` : ''}`);
       else tip.append(el('b', {}, ds), r.future ? ' · liegt in der Zukunft' : ' · nichts eingetragen');
     });
     chart.append(hit);
   });
-  chart.append(svg('line', { class: 'goal', x1: padL, x2: W, y1: y(g.kcal), y2: y(g.kcal) }));
-  chart.append(svg('text', { class: 'goal-label', x: W, y: y(g.kcal) - 5, 'text-anchor': 'end' }, `Ziel ${fmt(g.kcal)}`));
+  if (varying) {
+    rows.forEach((r, i) => {
+      const x0 = padL + slot * i + 1, x1 = padL + slot * (i + 1) - 1;
+      chart.append(svg('line', { class: 'goal-tick', x1: x0, x2: x1, y1: y(r.g.kcal), y2: y(r.g.kcal) }));
+    });
+    chart.append(svg('text', { class: 'goal-label', x: W, y: padT + 2, 'text-anchor': 'end' }, 'Striche = Tagesziel'));
+  } else {
+    chart.append(svg('line', { class: 'goal', x1: padL, x2: W, y1: y(g.kcal), y2: y(g.kcal) }));
+    chart.append(svg('text', { class: 'goal-label', x: W, y: y(g.kcal) - 5, 'text-anchor': 'end' }, `Ziel ${fmt(g.kcal)}`));
+  }
   $('#histChart').replaceChildren(chart);
   tip.textContent = tracked.length ? 'Tippe auf einen Balken für Details.' : 'In diesem Zeitraum ist noch nichts eingetragen.';
 
   // Kennzahlen
   const avg = k => tracked.length ? tracked.reduce((s, r) => s + r.t[k], 0) / tracked.length : 0;
   const pastDays = rows.filter(r => !r.future).length;
-  const inGoal = tracked.filter(r => Math.abs(r.t.kcal - g.kcal) <= g.kcal * 0.1).length;
+  const inGoal = tracked.filter(r => Math.abs(r.t.kcal - r.g.kcal) <= r.g.kcal * 0.1).length;
+  const waterDays = rows.filter(r => state.water[r.key]);
+  const avgWater = waterDays.length ? waterDays.reduce((s, r) => s + state.water[r.key], 0) / waterDays.length : 0;
   const stat = (cls, label, value, unit, goal) => {
     const node = el('div', { class: 'stat ' + cls },
       el('div', { class: 'k' }, el('i'), label),
@@ -1074,6 +1222,7 @@ function renderHistory() {
     stat('carbs', 'Ø Kohlenh.', fmt(avg('c')), ` / ${fmt(g.c)} g`, { v: avg('c'), g: g.c }),
     stat('fat', 'Ø Fett', fmt(avg('f')), ` / ${fmt(g.f)} g`, { v: avg('f'), g: g.f }),
     stat('', 'Im Ziel (±10 %)', String(inGoal), ` Tage`),
+    stat('water', 'Ø Wasser', fmtL(avgWater), ` / ${fmtL(state.waterGoal)} l`, { v: avgWater, g: state.waterGoal }),
   );
 
   // Tabelle
