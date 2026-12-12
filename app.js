@@ -22,6 +22,9 @@ function normalizeState(s = {}) {
     waterGoal: s.waterGoal || 2500,
     glass: s.glass || 250,
     mealNames: s.mealNames || {},
+    templates: s.templates || [],          // gespeicherte Mahlzeit-Vorlagen
+    weights: s.weights || {},              // Datum -> kg
+    haptics: s.haptics !== false,
   };
 }
 function loadState() {
@@ -157,6 +160,7 @@ function render() {
 
   renderWater();
   if (window.Scene) Scene.setProgress(g.kcal > 0 ? total.kcal / g.kcal : null);
+  if (typeof renderExtras === 'function') renderExtras(total, g);
 
   // Mahlzeiten
   const wrap = $('#meals');
@@ -184,6 +188,7 @@ function render() {
         el('span', { class: 'meal-icon', 'aria-hidden': 'true' }, meal.icon),
         el('span', { class: 'meal-title' }, mealName(meal.id)),
         el('span', { class: 'meal-kcal' }, items.length ? `${fmt(kcal)} kcal` : ''),
+        el('button', { class: 'more-btn', 'aria-label': `Optionen für ${mealName(meal.id)}`, onclick: () => mealMenu(meal.id) }, '⋯'),
         el('button', { class: 'add-btn', 'aria-label': `${mealName(meal.id)} hinzufügen`, onclick: () => openAdd(meal.id) }, '+')),
       items.length ? list : el('div', { class: 'empty' }, 'Noch nichts eingetragen')));
   }
@@ -199,7 +204,7 @@ function openSheet(id) { $(id).hidden = false; document.body.style.overflow = 'h
 function closeSheet(id) {
   $(id).hidden = true;
   if ($$('.sheet-backdrop').every(s => s.hidden)) document.body.style.overflow = '';
-  if (id === '#addSheet') stopScanner();
+  if (id === '#addSheet') { stopScanner(); if (typeof onAddSheetClosed === 'function') onAddSheetClosed(); }
 }
 for (const sheet of $$('.sheet-backdrop')) {
   sheet.addEventListener('click', (ev) => {
@@ -214,7 +219,7 @@ let activeTab = 'scan';
 
 function openAdd(mealId) {
   targetMeal = mealId || defaultMeal();
-  $('#addTitle').textContent = `${mealName(targetMeal)}: hinzufügen`;
+  $('#addTitle').textContent = addMode === 'recipe' ? 'Zutat fürs Rezept' : `${mealName(targetMeal)}: hinzufügen`;
   openSheet('#addSheet');
   switchTab(activeTab);
 }
@@ -226,6 +231,7 @@ function switchTab(tab) {
   if (tab === 'scan') startScanner(); else stopScanner();
   if (tab === 'search') { renderSearch(); }
   if (tab === 'photo') updatePhotoUI();
+  if (tab === 'favs') renderFavs();
 }
 for (const t of $$('[role=tablist] .tab')) t.addEventListener('click', () => switchTab(t.dataset.tab));
 
@@ -602,6 +608,7 @@ function showFoodHead(food) {
     `pro 100 g: ${fmt(p.kcal)} kcal · E ${fmt(p.p, 1)} · K ${fmt(p.c, 1)} · F ${fmt(p.f, 1)}`;
   const img = $('#foodImg');
   if (food.img) { img.src = food.img; img.hidden = false; } else { img.hidden = true; img.removeAttribute('src'); }
+  if (typeof updateFavStar === 'function') updateFavStar();
 
   const chips = $('#portionChips');
   chips.replaceChildren();
@@ -622,6 +629,8 @@ function openAmount(food) {
   $('#amountTitle').textContent = 'Menge';
   $('#amountSubmit').textContent = 'Eintragen';
   $('#deleteEntry').hidden = true;
+  $('#mealLabel').hidden = addMode === 'recipe';
+  if (addMode === 'recipe') $('#amountSubmit').textContent = 'Als Zutat hinzufügen';
   showFoodHead(food);
   $('#grams').value = food.lastGrams || food.serving || 100;
   fillMealSelect(targetMeal);
@@ -636,6 +645,7 @@ function openEdit(entry) {
   $('#amountTitle').textContent = 'Bearbeiten';
   $('#amountSubmit').textContent = 'Speichern';
   $('#deleteEntry').hidden = false;
+  $('#mealLabel').hidden = false;
   showFoodHead({ ...currentFood, per100: entry.per100 });
   $('#grams').value = entry.grams;
   fillMealSelect(entry.meal);
@@ -660,6 +670,7 @@ $('#amountForm').addEventListener('submit', (ev) => {
   ev.preventDefault();
   const grams = parseNum($('#grams').value);
   if (isNaN(grams) || grams <= 0) { toast('Bitte eine Menge in Gramm eingeben.'); return; }
+  if (addMode === 'recipe' && !editingEntry) { addRecipeItem(currentFood, grams); return; }
   const meal = $('#mealSelect').value;
   const key = dateKey(currentDate);
 
@@ -676,6 +687,7 @@ $('#amountForm').addEventListener('submit', (ev) => {
   }
   save();
   render();
+  haptic();
   closeSheet('#amountSheet');
   if (!editingEntry) {
     closeSheet('#addSheet');
@@ -694,7 +706,7 @@ function deleteEntry(id) {
   if (!entries.length) delete state.days[key];
   save();
   render();
-  if (navigator.vibrate) navigator.vibrate(20);
+  haptic('strong');
   toast(`${removed.name} gelöscht`, 'Rückgängig', () => {
     (state.days[key] ||= []).splice(idx, 0, removed);
     save();
@@ -785,7 +797,7 @@ function setWater(ml) {
   renderWater();
 }
 $('#waterPlus').addEventListener('click', () => {
-  if (navigator.vibrate) navigator.vibrate(15);
+  haptic();
   setWater((state.water[dateKey(currentDate)] || 0) + state.glass);
 });
 $('#waterMinus').addEventListener('click', () => setWater((state.water[dateKey(currentDate)] || 0) - state.glass));

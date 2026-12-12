@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=10">
+  <link rel="stylesheet" href="styles.css?v=11">
 </head>
 <body>
   <div id="sky" aria-hidden="true">
@@ -69,6 +69,11 @@
           <div class="bar"><div class="bar-fill" id="fBar"></div></div>
         </div>
       </div>
+      <div class="rest-line" id="restLine" hidden>
+        <span id="restText"></span>
+        <button type="button" class="chip rest-btn" id="restIdeas">💡 Ideen</button>
+      </div>
+      <div class="streak" id="streak" hidden></div>
     </section>
 
     <section class="card loc-hint" id="locHint" hidden>
@@ -98,6 +103,17 @@
     </section>
 
     <div id="meals"></div>
+    <button type="button" class="btn ghost-btn full" id="copyDay" hidden></button>
+
+    <section class="card weight-card" id="weightCard">
+      <div class="meal-head">
+        <span class="meal-icon" aria-hidden="true">⚖️</span>
+        <span class="meal-title">Gewicht</span>
+        <span class="meal-kcal" id="weightVal">–</span>
+        <button class="add-btn" id="weightAdd" aria-label="Gewicht eintragen">+</button>
+      </div>
+      <div class="weight-mini" id="weightMini"></div>
+    </section>
   </main>
 
   <!-- Eintrag hinzufügen -->
@@ -110,6 +126,7 @@
       <div class="tabs" role="tablist">
         <button class="tab active" data-tab="scan">Scannen</button>
         <button class="tab" data-tab="search">Suchen</button>
+        <button class="tab" data-tab="favs">Favoriten</button>
         <button class="tab" data-tab="photo">Foto</button>
         <button class="tab" data-tab="manual">Manuell</button>
       </div>
@@ -145,6 +162,10 @@
         <input id="searchInput" type="search" enterkeyhint="search" autocomplete="off" placeholder="z. B. Banane, Skyr Lidl, Salamistange" class="full">
         <ul class="list" id="searchList"></ul>
         <p class="hint small" id="searchStatus"></p>
+      </div>
+
+      <div class="tab-panel" data-panel="favs" hidden>
+        <ul class="list" id="favList"></ul>
       </div>
 
       <div class="tab-panel" data-panel="manual" hidden>
@@ -184,13 +205,14 @@
           <div class="food-brand" id="foodBrand"></div>
           <div class="food-per100" id="foodPer100"></div>
         </div>
+        <button type="button" class="fav-star" id="favStar" aria-label="Als Favorit merken">☆</button>
       </div>
       <form id="amountForm" class="form">
         <label>Menge in Gramm
           <input id="grams" inputmode="decimal" required>
         </label>
         <div class="chips" id="portionChips"></div>
-        <label>Mahlzeit
+        <label id="mealLabel">Mahlzeit
           <select id="mealSelect"></select>
         </label>
         <div class="preview" id="amountPreview"></div>
@@ -224,6 +246,14 @@
         <button class="btn full" type="button" id="copyGoals" hidden>Diese Ziele für alle Tage übernehmen</button>
         <button class="btn primary full" type="submit">Ziele speichern</button>
       </form>
+      <div class="form">
+        <p class="section-title">Vibration</p>
+        <div class="tabs small-tabs" id="hapticMode">
+          <button type="button" class="tab" data-h="on">An</button>
+          <button type="button" class="tab" data-h="off">Aus</button>
+        </div>
+        <p class="hint small">Kurzes Antippen-Gefühl beim Speichern und Löschen. Auf dem iPhone geht das ab iOS 18 nur als leichtes „Tick“.</p>
+      </div>
       <form id="waterForm" class="form">
         <p class="section-title">Wasser</p>
         <div class="grid2">
@@ -332,12 +362,80 @@
     </div>
   </div>
 
+  <!-- Auswahl-Menü (z. B. Mahlzeit-Optionen, Vorschläge) -->
+  <div class="sheet-backdrop" id="actionSheet" hidden>
+    <div class="sheet action-sheet" role="dialog" aria-modal="true" aria-labelledby="actionTitle">
+      <div class="sheet-head">
+        <h2 id="actionTitle"></h2>
+        <button class="text-btn" data-close>Fertig</button>
+      </div>
+      <div id="actionBody"></div>
+    </div>
+  </div>
+
+  <!-- Rezept -->
+  <div class="sheet-backdrop" id="recipeSheet" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="recipeTitle">
+      <div class="sheet-head">
+        <button class="text-btn" type="button" id="recipeCancel">Abbrechen</button>
+        <h2 id="recipeTitle">Rezept</h2>
+        <span></span>
+      </div>
+      <form class="form" id="recipeForm">
+        <label>Name<input name="name" required placeholder="z. B. Overnight Oats"></label>
+        <p class="sublabel">Zutaten</p>
+        <ul class="list recipe-items" id="recipeItems"></ul>
+        <button type="button" class="btn full" id="recipeAddItem">＋ Zutat hinzufügen</button>
+        <div class="grid2">
+          <label>Portionen<input name="portions" inputmode="numeric" value="1"></label>
+          <label>Gewicht fertig (g)<input name="cooked" inputmode="decimal" placeholder="optional"></label>
+        </div>
+        <p class="hint small">„Gewicht fertig“ ist das Gewicht nach dem Kochen. Leer lassen, dann zählt die Summe der Zutaten.</p>
+        <div class="preview" id="recipePreview"></div>
+        <p class="hint small" id="recipeHint"></p>
+        <button class="btn primary full" type="submit">Rezept speichern</button>
+        <button class="btn danger full" type="button" id="recipeDelete" hidden>Rezept löschen</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Gewicht -->
+  <div class="sheet-backdrop" id="weightSheet" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="weightTitle">
+      <div class="sheet-head">
+        <h2 id="weightTitle">Gewicht</h2>
+        <button class="text-btn" data-close>Fertig</button>
+      </div>
+      <form class="row" id="weightForm">
+        <input id="weightInput" inputmode="decimal" placeholder="z. B. 82,4" aria-label="Gewicht in kg">
+        <button class="btn primary" type="submit">Speichern</button>
+      </form>
+      <p class="hint small" id="weightFor"></p>
+      <div class="tabs small-tabs" id="weightRange">
+        <button type="button" class="tab" data-wr="30">30 Tage</button>
+        <button type="button" class="tab active" data-wr="90">90 Tage</button>
+        <button type="button" class="tab" data-wr="365">1 Jahr</button>
+      </div>
+      <div class="chart-card">
+        <div class="chart" id="weightChart"></div>
+        <div class="chart-legend"><span class="lg-dot"></span>Messung <span class="lg-line"></span>Trend (geglättet)</div>
+        <p class="chart-tip" id="weightTip"></p>
+      </div>
+      <div class="stat-grid" id="weightStats"></div>
+      <details class="table-toggle">
+        <summary>Alle Einträge</summary>
+        <ul class="list" id="weightList"></ul>
+      </details>
+    </div>
+  </div>
+
   <div class="toast" id="toast" hidden></div>
 
-  <script src="lib/html5-qrcode.min.js?v=10"></script>
-  <script src="sky.js?v=10"></script>
-  <script src="scene.js?v=10"></script>
-  <script src="generic-foods.js?v=10"></script>
-  <script src="app.js?v=10"></script>
+  <script src="lib/html5-qrcode.min.js?v=11"></script>
+  <script src="sky.js?v=11"></script>
+  <script src="scene.js?v=11"></script>
+  <script src="generic-foods.js?v=11"></script>
+  <script src="app.js?v=11"></script>
+  <script src="extras.js?v=11"></script>
 </body>
 </html>
