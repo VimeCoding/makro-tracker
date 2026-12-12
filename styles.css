@@ -348,15 +348,43 @@ body[data-scene] #scene {
   display: block; position: absolute; top: 0; left: 0; width: 100%; height: 280px;
   object-fit: cover; object-position: center bottom;
   image-rendering: pixelated; image-rendering: crisp-edges;
+  filter: brightness(var(--scene-bright, 1));
   -webkit-mask-image: linear-gradient(#000 78%, transparent); mask-image: linear-gradient(#000 78%, transparent);
 }
 body[data-scene] #sky { background: var(--bg); }
-body[data-scene] .sky-glow, body[data-scene] .sky-stars, body[data-scene] .sky-clouds { display: none; }
-body[data-scene] .sky-rain { -webkit-mask-image: linear-gradient(#000 60%, transparent 90%); mask-image: linear-gradient(#000 60%, transparent 90%); }
+body[data-scene] .sky-glow, body[data-scene] .sky-stars, body[data-scene] .sky-clouds, body[data-scene] .sky-rain { display: none; }
 body[data-scene] .summary { margin-top: 150px; }
 body[data-scene] .topbar { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
 body[data-scene] .icon-btn:not(.ghost) { background: rgba(10, 10, 14, .55); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 body[data-scene] .day-label, body[data-scene] .brand { text-shadow: 0 2px 0 rgba(0,0,0,.45), 0 0 14px rgba(0,0,0,.5); }
+body[data-anim="off"] .sky-clouds, body[data-anim="off"] .sky-rain, body[data-anim="off"] .sky-stars { animation: none; }
+
+/* Szene über den ganzen Bildschirm (Milchglas und Klar + Parallax) */
+body[data-scene][data-cardstyle="glass"] #sky, body[data-scene][data-cardstyle="parallax"] #sky { height: 100%; height: 100lvh; background: #000; }
+body[data-scene][data-cardstyle="glass"] #scene, body[data-scene][data-cardstyle="parallax"] #scene { height: 100%; -webkit-mask-image: none; mask-image: none; object-position: center bottom; }
+body[data-scene][data-cardstyle="glass"] .summary, body[data-scene][data-cardstyle="parallax"] .summary { margin-top: 90px; }
+/* Der rote Löschen-Knopf liegt nur beim Wischen frei, sonst scheint er durch durchsichtige Karten */
+body[data-scene] .entry-delete { visibility: hidden; }
+body[data-scene] .entry.swiping .entry-delete, body[data-scene] .entry.open .entry-delete, body[data-scene] .entry.armed .entry-delete { visibility: visible; }
+
+/* Milchglas */
+body[data-scene][data-cardstyle="glass"] .card { background: rgba(16, 16, 22, .55); -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3); border-color: rgba(255,255,255,.10); }
+body[data-scene][data-cardstyle="glass"] .macro, body[data-scene][data-cardstyle="glass"] .meal-icon { background: rgba(255,255,255,.07); }
+body[data-scene][data-cardstyle="glass"] .entry-inner { background: transparent; }
+body[data-scene][data-cardstyle="glass"] .entry.swiping .entry-inner, body[data-scene][data-cardstyle="glass"] .entry.open .entry-inner { background: #1a1a20; }
+body[data-scene][data-cardstyle="glass"] .entry { border-top-color: rgba(255,255,255,.08); }
+
+/* Klar + Parallax: Szene ist höher als der Bildschirm und wandert beim Scrollen langsamer mit */
+body[data-scene][data-cardstyle="parallax"] #scene { height: 135%; transform: translate3d(0, calc(var(--scrollp, 0) * -25.93%), 0); will-change: transform; }
+body[data-scene][data-cardstyle="parallax"] .card { background: rgba(10, 10, 14, .74); border-color: rgba(255,255,255,.06); }
+body[data-scene][data-cardstyle="parallax"] .macro, body[data-scene][data-cardstyle="parallax"] .meal-icon { background: rgba(255,255,255,.06); }
+body[data-scene][data-cardstyle="parallax"] .entry-inner { background: transparent; }
+body[data-scene][data-cardstyle="parallax"] .entry.swiping .entry-inner, body[data-scene][data-cardstyle="parallax"] .entry.open .entry-inner { background: #141418; }
+
+/* Einstellungen: Helligkeit */
+.range-row { display: flex; align-items: center; gap: 12px; }
+.range-row input[type=range] { flex: 1; accent-color: var(--accent); }
+.range-row output { min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
 
 /* Wasser */
 .water { padding: 14px 16px; }
@@ -381,3 +409,7 @@ body[data-scene] .day-label, body[data-scene] .brand { text-shadow: 0 2px 0 rgba
 .weekday-chips .chip.custom::after { content: "•"; margin-left: 3px; }
 .chart .goal-tick { stroke: var(--text); stroke-width: 1.5; opacity: .7; }
 .stat.water { --c: #38bdf8; grid-column: span 2; }
+.sublabel { font-size: 13px; color: var(--muted); font-weight: 600; margin: 14px 0 5px; }
+#sceneOptions label { margin-top: 14px; }
+/* Ganz unten etwas Luft, damit die Landschaft frei zu sehen ist */
+body[data-scene][data-cardstyle="glass"] main, body[data-scene][data-cardstyle="parallax"] main { padding-bottom: 32vh; }

@@ -156,6 +156,7 @@ function render() {
   }
 
   renderWater();
+  if (window.Scene) Scene.setProgress(g.kcal > 0 ? total.kcal / g.kcal : null);
 
   // Mahlzeiten
   const wrap = $('#meals');
@@ -724,6 +725,7 @@ function enableSwipe(li, inner, onTap, onDelete) {
     if (horizontal === null && (Math.abs(mx) > 8 || Math.abs(my) > 8)) horizontal = Math.abs(mx) > Math.abs(my);
     if (!horizontal) return;
     ev.preventDefault();
+    li.classList.add('swiping');
     dx = Math.min(0, base + mx);
     setX(dx, false);
     li.classList.toggle('armed', dx < -li.offsetWidth * 0.55);
@@ -733,6 +735,7 @@ function enableSwipe(li, inner, onTap, onDelete) {
     tracking = false;
     if (!horizontal) return;
     li.classList.remove('armed');
+    setTimeout(() => li.classList.remove('swiping'), 220);
     if (dx < -li.offsetWidth * 0.55) { setX(-li.offsetWidth, true); setTimeout(onDelete, 180); }
     else if (dx < -REVEAL / 2) { setX(-REVEAL, true); li.classList.add('open'); openSwipe = close; }
     else close();
@@ -1257,11 +1260,31 @@ $('#histNext').addEventListener('click', () => shiftHistory(1));
 function updateSkySettings() {
   if (!window.Sky) return;
   const mode = Sky.mode();
-  for (const b of $$('#skyMode .tab')) b.classList.toggle('active', b.dataset.sky === mode);
+  for (const b of $$('#cardStyle .tab')) b.addEventListener('click', () => { Scene.setPref('style', b.dataset.style); updateSkySettings(); });
+for (const b of $$('#animMode .tab')) b.addEventListener('click', () => { Scene.setPref('anim', b.dataset.anim === 'true'); updateSkySettings(); });
+for (const b of $$('#progressMode .tab')) b.addEventListener('click', () => { Scene.setPref('progress', b.dataset.progress === 'true'); updateSkySettings(); });
+$('#seasonSelect').addEventListener('change', (ev) => { Scene.setPref('season', ev.target.value); });
+$('#brightRange').addEventListener('input', (ev) => {
+  const v = Number(ev.target.value);
+  $('#brightOut').textContent = v + ' %';
+  Scene.setPref('bright', v);
+});
+for (const b of $$('#skyMode .tab')) b.classList.toggle('active', b.dataset.sky === mode);
   const has = Sky.hasLocation();
   $('#skyLocBtn').hidden = mode === 'off';
   $('#sceneLabel').hidden = mode === 'off';
   $('#sceneSelect').value = Sky.scenePref();
+  const sceneOn = mode !== 'off' && Sky.scenePref() !== 'none';
+  $('#sceneOptions').hidden = !sceneOn || !window.Scene;
+  if (window.Scene) {
+    const p = Scene.prefs();
+    for (const b of $$('#cardStyle .tab')) b.classList.toggle('active', b.dataset.style === p.style);
+    for (const b of $$('#animMode .tab')) b.classList.toggle('active', b.dataset.anim === String(p.anim));
+    for (const b of $$('#progressMode .tab')) b.classList.toggle('active', b.dataset.progress === String(p.progress));
+    $('#seasonSelect').value = p.season;
+    $('#brightRange').value = p.bright;
+    $('#brightOut').textContent = p.bright + ' %';
+  }
   const place = Sky.place();
   $('#skyLocBtn').textContent = has ? 'Standort entfernen' : 'Standort fürs Wetter freigeben';
   $('#skyHint').textContent = mode === 'off'

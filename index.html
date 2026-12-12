@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=7">
+  <link rel="stylesheet" href="styles.css?v=8">
 </head>
 <body>
   <div id="sky" aria-hidden="true">
@@ -246,6 +246,36 @@
             <option value="none">Keine Szene, nur Himmel</option>
           </select>
         </label>
+        <div id="sceneOptions">
+          <p class="sublabel">Kartenstil</p>
+          <div class="tabs small-tabs" id="cardStyle">
+            <button type="button" class="tab" data-style="banner">Banner</button>
+            <button type="button" class="tab" data-style="glass">Milchglas</button>
+            <button type="button" class="tab" data-style="parallax">Klar + Parallax</button>
+          </div>
+          <p class="sublabel">Animationen (Wolken, Autos, Wellen, Rauch …)</p>
+          <div class="tabs small-tabs" id="animMode">
+            <button type="button" class="tab" data-anim="true">An</button>
+            <button type="button" class="tab" data-anim="false">Aus</button>
+          </div>
+          <label>Jahreszeit
+            <select id="seasonSelect">
+              <option value="auto">Automatisch nach Datum</option>
+              <option value="spring">Frühling</option>
+              <option value="summer">Sommer</option>
+              <option value="autumn">Herbst</option>
+              <option value="winter">Winter</option>
+            </select>
+          </label>
+          <p class="sublabel">Tagesfortschritt im Bild (Hochhaus wächst, Sandburg, Garten, Feuerwerk beim Ziel)</p>
+          <div class="tabs small-tabs" id="progressMode">
+            <button type="button" class="tab" data-progress="true">An</button>
+            <button type="button" class="tab" data-progress="false">Aus</button>
+          </div>
+          <label>Helligkeit
+            <span class="range-row"><input type="range" id="brightRange" min="30" max="100" step="5"><output id="brightOut"></output></span>
+          </label>
+        </div>
         <button class="btn full" type="button" id="skyLocBtn">Standort fürs Wetter freigeben</button>
       </div>
       <div class="form">
@@ -291,10 +321,10 @@
 
   <div class="toast" id="toast" hidden></div>
 
-  <script src="lib/html5-qrcode.min.js?v=7"></script>
-  <script src="sky.js?v=7"></script>
-  <script src="scene.js?v=7"></script>
-  <script src="generic-foods.js?v=7"></script>
-  <script src="app.js?v=7"></script>
+  <script src="lib/html5-qrcode.min.js?v=8"></script>
+  <script src="sky.js?v=8"></script>
+  <script src="scene.js?v=8"></script>
+  <script src="generic-foods.js?v=8"></script>
+  <script src="app.js?v=8"></script>
 </body>
 </html>
