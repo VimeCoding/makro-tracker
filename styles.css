@@ -1,4 +1,5 @@
 /* Makros: dunkel & sportlich */
+[hidden] { display: none !important; }
 :root {
   --bg: #08080a;
   --card: #141418;
@@ -375,7 +376,11 @@ body[data-scene][data-cardstyle="glass"] .entry.swiping .entry-inner, body[data-
 body[data-scene][data-cardstyle="glass"] .entry { border-top-color: rgba(255,255,255,.08); }
 
 /* Klar + Parallax: Szene ist höher als der Bildschirm und wandert beim Scrollen langsamer mit */
-body[data-scene][data-cardstyle="parallax"] #scene { height: 135%; transform: translate3d(0, calc(var(--scrollp, 0) * -25.93%), 0); will-change: transform; }
+body[data-scene][data-cardstyle="parallax"] #scene { height: 135%; will-change: transform; }
+@supports (animation-timeline: scroll()) {
+  @keyframes scene-parallax { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, -25.93%, 0); } }
+  body[data-scene][data-cardstyle="parallax"] #scene { animation: scene-parallax linear both; animation-timeline: scroll(root block); }
+}
 body[data-scene][data-cardstyle="parallax"] .card { background: rgba(10, 10, 14, .74); border-color: rgba(255,255,255,.06); }
 body[data-scene][data-cardstyle="parallax"] .macro, body[data-scene][data-cardstyle="parallax"] .meal-icon { background: rgba(255,255,255,.06); }
 body[data-scene][data-cardstyle="parallax"] .entry-inner { background: transparent; }

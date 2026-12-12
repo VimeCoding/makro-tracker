@@ -319,6 +319,23 @@
     const path = winter ? P.t('#c8d2dc') : P.t('#d6b77c');
     const wall = P.t('#c9b48a'), wallDark = P.t('#a8926a'), roof = P.t('#b5463a'), roofDark = P.t('#8e3329');
     const fence = P.t('#7a5536'), windowDay = P.t('#9cc8e8');
+    // Bei trübem Tag brennt drinnen Licht, das wirkt gemütlicher
+    const warm = P.litWindow || (P.overcast ? P.t('#f3c463') : null);
+    // Sanfte Hügel in der Ferne
+    const hillC = winter ? P.t('#c6d2de') : P.t({ spring: '#86b878', summer: '#77a86e', autumn: '#b09060' }[s]);
+    for (let x = 0; x < W; x++) {
+      const h = 6 + Math.sin(x / 13) * 3 + Math.sin(x / 5.3 + 1) * 1.2;
+      g.rect(x, 66 - h, 1, h + 4, hillC);
+    }
+    // Kirche mit Turm in der Ferne
+    const church = P.t(winter ? '#9aa4b4' : '#a89a8a'), churchRoof = P.t('#6a4a4a');
+    g.rect(96, 50, 6, 16, church);
+    for (let i = 0; i < 9; i++) g.rect(99 - Math.floor(i / 3), 41 + i, 1 + Math.floor(i / 3) * 2, 1, churchRoof);
+    g.rect(99, 37, 1, 4, churchRoof); g.rect(98, 38, 3, 1, churchRoof);
+    g.rect(102, 56, 12, 10, church);
+    for (let i = 0; i < 4; i++) g.rect(102 + i, 55 - i, 12 - i * 2 + 2, 1, churchRoof);
+    g.px(98, 53, warm || P.t('#5a5a6a')); g.px(100, 53, warm || P.t('#5a5a6a'));
+    if (winter) { g.rect(102, 52, 10, 1, P.snow); g.px(99, 40, P.snow); }
     for (let x = -4; x < 132; x += 7) {
       const h = 10 + Math.floor(R() * 8);
       for (let y = 0; y < h; y++) {
@@ -329,6 +346,16 @@
     }
     g.rect(0, 70, W, 30, grass);
     for (let i = 0; i < 60; i++) g.px(Math.floor(R() * W), 71 + Math.floor(R() * 28), grassDark);
+    // Kleines Nachbarhaus mit blauem Dach
+    {
+      const nx = 34, ny = 68, nw = 16, nh = 12, nwall = P.t('#e2d6c0'), nroof = P.t('#3d5f8a'), nroofD = P.t('#2c4568');
+      g.rect(nx, ny, nw, nh, nwall);
+      for (let i = 0; i < 8; i++) g.rect(nx - 2 + i, ny - 1 - i, nw + 4 - i * 2, 1, i % 3 === 0 ? nroofD : nroof);
+      if (winter) for (let i = 4; i < 8; i++) g.rect(nx - 2 + i, ny - 1 - i, nw + 4 - i * 2, 1, P.snow);
+      g.rect(nx + 3, ny + 3, 4, 3, warm || windowDay); g.rect(nx + 10, ny + 5, 3, 7, P.t('#5a4030'));
+      g.rect(nx + 2, ny + 6, 6, 1, P.t('#c0392b'));
+      if (!winter) { g.px(nx + 3, ny + 5, P.t('#e86fa6')); g.px(nx + 6, ny + 5, P.t('#f2c94c')); }
+    }
     const bigTree = (cx, base, r) => {
       g.rect(cx - 1, base - 14, 3, 14, trunk);
       if (!f.leaf) { // kahl mit Schnee
@@ -359,7 +386,7 @@
     g.rect(hx + 24, hy - 16, 4, 8, P.t('#7a4a3a'));
     if (winter) g.rect(hx + 24, hy - 17, 4, 1, P.snow);
     meta.chimney = { x: hx + 25, y: hy - 17, c: P.phase === 'night' ? '#4a5272' : P.overcast ? '#c8ccd2' : '#eef1f4' };
-    const win = P.litWindow || windowDay, frame = P.t('#f2eee2');
+    const win = warm || windowDay, frame = P.t('#f2eee2');
     [[hx + 4, hy + 6], [hx + 24, hy + 6]].forEach(([x, y]) => { g.rect(x - 1, y - 1, 8, 7, frame); g.rect(x, y, 6, 5, win); g.rect(x + 3, y, 1, 5, frame); });
     g.rect(hx + 14, hy + 9, 6, 13, P.t('#6a4a32'));
     g.px(hx + 18, hy + 15, P.t('#e0c070'));
@@ -390,7 +417,7 @@
       spotsA.slice(0, n).forEach(([x, y]) => { g.rect(x, y, 4, 3, P.t('#e07a1f')); g.rect(x + 1, y, 1, 3, P.t('#c25e12')); g.px(x + 2, y - 1, P.t('#3d6a2a')); });
       for (let i = 0; i < 30; i++) { const [x, y] = spots[i]; g.px(x, y + 2, [P.t('#c8642a'), P.t('#e0a030'), P.t('#a8402a')][i % 3]); }
     } else { // Winter: Schneemann in Stufen
-      const sx = 34, sy = 92;
+      const sx = 27, sy = 92;
       const st = prog == null ? 4 : Math.min(4, Math.floor(p * 4 + 0.0001));
       const outline = P.t('#8a9cb4'), white = P.t('#ffffff');
       const ball = (cx, cy, r) => {
@@ -406,6 +433,29 @@
     }
     g.rect(0, 88, W, 1, fence); g.rect(0, 92, W, 1, fence);
     for (let x = 2; x < W; x += 6) if (Math.abs(x - (hx + 17)) > 6) { g.rect(x, 86, 2, 10, fence); if (winter) g.rect(x, 85, 2, 1, P.snow); }
+    // Briefkasten am Weg
+    g.rect(86, 82, 1, 6, P.t('#4a3424')); g.rect(84, 79, 5, 3, P.t('#d8a530')); g.px(88, 79, P.t('#c0392b'));
+    if (winter) g.rect(84, 78, 5, 1, P.snow);
+    // Gartenlaterne, nachts und bei trübem Wetter an
+    g.rect(52, 76, 1, 11, P.t('#2a2a30')); g.rect(51, 74, 3, 2, P.t('#2a2a30'));
+    meta.lamp = { x: 52, y: 75, on: P.phase !== 'day' || P.overcast };
+    g.px(52, 75, meta.lamp.on ? '#ffe7a0' : P.t('#cfd6dc'));
+    // Bank rechts
+    const bench = P.t('#8a5a36');
+    g.rect(96, 82, 10, 1, bench); g.rect(96, 80, 10, 1, bench); g.rect(97, 83, 1, 2, bench); g.rect(104, 83, 1, 2, bench);
+    if (winter) g.rect(96, 79, 10, 1, P.snow);
+    // Wäscheleine zwischen Haus und Baum (nicht im Winter und nicht bei Regen)
+    meta.laundry = null;
+    if (!winter && P.weather !== 'rain') {
+      g.rect(98, 66, 1, 13, P.t('#6a4a32')); g.rect(113, 66, 1, 13, P.t('#6a4a32'));
+      g.rect(98, 67, 16, 1, P.t('#e6e6e6'));
+      meta.laundry = [[100, P.t('#e2483d')], [104, P.t('#ffffff')], [108, P.t('#4a90e2')]];
+    }
+    // Vogelhaus am linken Baum
+    g.rect(12, 70, 1, 4, P.t('#4a3424')); g.rect(10, 66, 5, 4, P.t('#c08040')); g.rect(9, 65, 7, 1, P.t('#8e3329')); g.px(12, 67, P.t('#2a1a10'));
+    if (winter) g.rect(9, 64, 7, 1, P.snow);
+    meta.cat = { x: 110, y: 85, c: P.t(winter ? '#3a3a40' : '#2a2a30'), eye: P.phase === 'day' ? null : '#c8f060' };
+    meta.bird = P.t('#20202a');
     meta.garden = { y1: 60, y2: 90 };
   }
 
@@ -542,6 +592,32 @@
 
   function animateTown(g, meta, t, o) {
     const P = meta.P, c = meta.chimney;
+    // Wäsche flattert im Wind
+    if (meta.laundry) meta.laundry.forEach(([x, col], i) => {
+      const sway = Math.round(Math.sin(t * 3 + i * 1.3));
+      g.rect(x + sway * 0.5, 68, 3, 4 + (Math.sin(t * 2.4 + i) > 0 ? 1 : 0), col);
+      g.px(x + 3 + sway, 70, col);
+    });
+    // Katze auf dem Zaun, Schwanz wippt
+    if (meta.cat) {
+      const k = meta.cat, tail = Math.sin(t * 1.5) > 0.3 ? 1 : 0;
+      g.rect(k.x, k.y, 5, 2, k.c); g.rect(k.x + 4, k.y - 2, 3, 2, k.c); g.px(k.x + 4, k.y - 3, k.c); g.px(k.x + 6, k.y - 3, k.c);
+      g.px(k.x - 1, k.y + 1 - tail, k.c); g.px(k.x - 2, k.y - tail * 2, k.c); g.px(k.x - 2, k.y - 1 - tail, k.c);
+      if (k.eye && Math.sin(t * 0.7) > -0.8) g.px(k.x + 5, k.y - 2, k.eye);
+    }
+    // Laternenschein flackert leicht
+    if (meta.lamp && meta.lamp.on) {
+      const a = 0.25 + Math.sin(t * 5) * 0.03;
+      g.px(51, 75, `rgba(255,220,140,${a})`); g.px(53, 75, `rgba(255,220,140,${a})`); g.px(52, 77, `rgba(255,220,140,${a})`);
+      g.rect(49, 87, 7, 1, `rgba(255,220,140,${a})`);
+    }
+    // Vögel ziehen vorbei (tagsüber, kein Regen)
+    if (P.phase !== 'night' && o.weather !== 'rain') for (let i = 0; i < 3; i++) {
+      const x = ((10 + i * 8 + t * 4) % (W + 40)) - 20, y = 30 + i * 3 + Math.sin(t * 0.8 + i) * 2 - meta.OFF * 0.25;
+      const up = Math.floor(t * 4 + i) % 2;
+      g.px(x, y, meta.bird); g.px(x + 1, y + 1, meta.bird); g.px(x + 2, y, meta.bird);
+      g.px(x - 1, y - (up ? 1 : 0), meta.bird); g.px(x + 3, y - (up ? 1 : 0), meta.bird);
+    }
     // Rauch aus dem Schornstein
     if (c) for (let i = 0; i < 5; i++) {
       const age = (t * 0.35 + i / 5) % 1;
@@ -608,6 +684,7 @@
       canvas.width = W; canvas.height = H;
       meta = drawBase(base, opts);
     }
+    parallax();
     tick(true);
     if (prefs.anim && !document.hidden) start(); else stop();
   }
@@ -625,16 +702,17 @@
   function stop() { if (raf) cancelAnimationFrame(raf); raf = 0; }
 
   // Parallax: Scrollposition (0 = oben, 1 = ganz unten) als CSS-Variable; ganz unten ist der Boden der Szene zu sehen
-  let scrollQueued = false;
-  window.addEventListener('scroll', () => {
-    if (scrollQueued || prefs.style !== 'parallax') return;
-    scrollQueued = true;
-    requestAnimationFrame(() => {
-      const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-      document.documentElement.style.setProperty('--scrollp', String(Math.min(1, Math.max(0, window.scrollY / max)).toFixed(4)));
-      scrollQueued = false;
-    });
-  }, { passive: true });
+  // Moderne Browser (Safari 26+) erledigen das komplett in CSS (scroll-gesteuerte Animation, ruckelfrei).
+  // Ältere bekommen die Verschiebung direkt beim Scroll-Ereignis gesetzt.
+  const cssParallax = window.CSS && CSS.supports && CSS.supports('animation-timeline: scroll()');
+  function parallax() {
+    if (!canvas || cssParallax) return;
+    if (prefs.style !== 'parallax') { canvas.style.transform = ''; return; }
+    const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    const p = Math.min(1, Math.max(0, window.scrollY / max));
+    canvas.style.transform = `translate3d(0, ${(-25.93 * p).toFixed(3)}%, 0)`;
+  }
+  window.addEventListener('scroll', parallax, { passive: true });
   let resizeTimer = 0;
   window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(render, 200); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else render(); });
