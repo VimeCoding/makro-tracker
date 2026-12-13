@@ -465,8 +465,8 @@ $('#manualForm').addEventListener('submit', (ev) => {
 });
 
 /* Suchen: Zuletzt gegessen + Grundnahrungsmittel + Open Food Facts */
-const GENERIC = (window.GENERIC_FOODS || []).map(([name, kcal, p, c, f, piece, pieceName]) => ({
-  key: 'g:' + name.toLowerCase(), name, brand: '', img: '',
+const GENERIC = (window.GENERIC_FOODS || []).map(([name, kcal, p, c, f, piece, pieceName, alias]) => ({
+  key: 'g:' + name.toLowerCase(), name, brand: '', img: '', alias: alias || '',
   serving: piece || null, servingName: pieceName || '',
   per100: { kcal, p, c, f }, generic: true,
 }));
@@ -476,8 +476,20 @@ function normalize(t) {
   return t.toLowerCase().replace(/ä/g, 'a').replace(/ö/g, 'o').replace(/ü/g, 'u').replace(/ß/g, 'ss').replace(/[^a-z0-9 ]/g, ' ');
 }
 function matches(food, words) {
-  const hay = normalize(`${food.name} ${food.brand || ''}`).replace(/ /g, '');
+  const hay = normalize(`${food.name} ${food.brand || ''} ${food.alias || ''}`).replace(/ /g, '');
   return words.every(w => hay.includes(w));
+}
+// Je kleiner, desto besser: genauer Name > Wort genau > Wortanfang > irgendwo enthalten
+function rankLocal(food, words) {
+  const name = normalize(food.name).replace(/\s+/g, ' ').trim();
+  const toks = normalize(`${food.name} ${food.alias || ''}`).split(/\s+/).filter(Boolean);
+  const q = words.join(' ');
+  let r = 4;
+  if (name === q) r = 0;
+  else if (words.every(w => toks.includes(w))) r = 1;
+  else if (name.startsWith(q)) r = 2;
+  else if (words.every(w => toks.some(t => t.startsWith(w)))) r = 3;
+  return r + name.length / 1000;
 }
 function prettyBrand(list) {
   if (!list) return '';
@@ -531,8 +543,9 @@ function renderSearch() {
   const storeWords = words.filter(w => STORES.includes(w));
   const textWords = words.filter(w => !STORES.includes(w));
 
-  const localRecent = textWords.length ? recent.filter(f => matches(f, textWords)).slice(0, 8) : [];
-  const localGeneric = textWords.length ? GENERIC.filter(f => matches(f, textWords)).slice(0, 8) : [];
+  const byRank = (a, b) => rankLocal(a, textWords) - rankLocal(b, textWords);
+  const localRecent = textWords.length ? recent.filter(f => matches(f, textWords)).sort(byRank).slice(0, 8) : [];
+  const localGeneric = textWords.length ? GENERIC.filter(f => matches(f, textWords)).sort(byRank).slice(0, 10) : [];
   if (localRecent.length) {
     list.append(el('li', { class: 'group' }, 'Zuletzt gegessen'));
     for (const f of localRecent) list.append(searchRow(f, subLine(f)));
@@ -565,11 +578,16 @@ async function searchOFF(textWords, storeWords, seq) {
       if (!food || !food.per100.kcal) continue;
       food.brand = prettyBrand(h.brands);
       food.store = prettyBrand(h.stores);
+      const cats = (h.categories_tags || []).join(' ');
+      const sweetQuery = /(sus|bonbon|gummi|frucht ?gummi|haribo|schoko|candy|lakritz)/.test(textWords.join(' '));
+      food._rank = (!sweetQuery && /confectioner|candies|sweets|gummies|chewing|lollipop/.test(cats) ? 10 : 0)
+        + rankLocal(food, textWords) + (food.per100.kcal > 0 ? 0 : 5);
       const dedupe = normalize(food.name + food.brand + Math.round(food.per100.kcal));
       if (seen.has(dedupe)) continue;
       seen.add(dedupe);
       foods.push(food);
     }
+    foods.sort((a, b) => a._rank - b._rank);
     const list = $('#searchList');
     if (foods.length) {
       list.append(el('li', { class: 'group' }, 'Produkte (Open Food Facts)'));
