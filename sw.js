@@ -1,5 +1,5 @@
 // Service Worker: macht die App offline nutzbar.
-const CACHE = 'makros-v13';
+const CACHE = 'makros-v14';
 const SHELL = [
   './', 'index.html', 'styles.css', 'app.js', 'extras.js', 'manifest.webmanifest',
   'lib/html5-qrcode.min.js', 'generic-foods.js', 'sky.js', 'scene.js', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',

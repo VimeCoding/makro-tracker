@@ -25,6 +25,7 @@ function normalizeState(s = {}) {
     templates: s.templates || [],          // gespeicherte Mahlzeit-Vorlagen
     weights: s.weights || {},              // Datum -> kg
     haptics: s.haptics !== false,
+    scanMode: s.scanMode === 'photo' ? 'photo' : 'live',
   };
 }
 function loadState() {
@@ -240,8 +241,28 @@ let scanner = null;
 let scanning = false;
 let lookupBusy = false;
 
+// Kamera wird beim Schließen nur pausiert und erst nach 2 Minuten wirklich beendet.
+// So fragt iOS innerhalb einer Sitzung nicht bei jedem Scan erneut nach der Erlaubnis.
+let scanIdleTimer = null;
+const SCAN_PAUSED = 3;
+function applyScanMode() {
+  const photo = state.scanMode === 'photo';
+  $('.scanner-wrap').hidden = photo;
+  const btn = $('.photo-barcode');
+  btn.classList.toggle('primary', photo);
+  btn.childNodes[0].textContent = photo ? '📷 Barcode fotografieren' : '📷 Barcode stattdessen fotografieren';
+}
 async function startScanner() {
+  applyScanMode();
+  clearTimeout(scanIdleTimer);
+  if (state.scanMode === 'photo') {
+    $('#scanHint').textContent = 'Die iPhone-Kamera öffnet sich, ohne dass nach einer Erlaubnis gefragt wird. Das Handy darfst du dabei beliebig halten.';
+    return;
+  }
   if (scanning) return;
+  if (scanner && scanner.getState && scanner.getState() === SCAN_PAUSED) {
+    try { scanner.resume(); scanning = true; $('#scanHint').textContent = 'Halte das iPhone etwa 20 bis 30 cm vom Barcode weg. Der Zoom gleicht das aus.'; return; } catch (e) { /* neu starten */ }
+  }
   if (typeof Html5Qrcode === 'undefined') {
     $('#scanHint').textContent = 'Scanner konnte nicht geladen werden. Tippe den Barcode unten ein.';
     return;
@@ -297,12 +318,22 @@ async function applyZoom(z) {
 }
 $('#zoomBtn').addEventListener('click', () => applyZoom(currentZoom >= 3 ? 1 : currentZoom + 1));
 
-async function stopScanner() {
-  if (scanner && scanning) {
+async function stopScanner(hard) {
+  clearTimeout(scanIdleTimer);
+  if (!scanner) return;
+  const st = scanner.getState ? scanner.getState() : 0;
+  if (!hard && scanning) {
+    scanning = false;
+    try { scanner.pause(true); } catch (e) { /* egal */ }
+    scanIdleTimer = setTimeout(() => stopScanner(true), 120000);
+    return;
+  }
+  if (hard && (scanning || st === SCAN_PAUSED)) {
     scanning = false;
     try { await scanner.stop(); } catch (e) { /* schon gestoppt */ }
   }
 }
+document.addEventListener('visibilitychange', () => { if (document.hidden) stopScanner(true); });
 async function onScan(code) {
   if (lookupBusy) return;
   lookupBusy = true;

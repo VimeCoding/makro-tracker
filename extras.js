@@ -61,6 +61,14 @@ for (const b of $$('#hapticMode .tab')) b.addEventListener('click', () => {
   state.haptics = b.dataset.h === 'on'; save(); updateHapticUI(); haptic();
 });
 $('#openSettings').addEventListener('click', updateHapticUI);
+function updateScanModeUI() {
+  for (const b of $$('#scanModeTabs .tab')) b.classList.toggle('active', b.dataset.sm === state.scanMode);
+}
+for (const b of $$('#scanModeTabs .tab')) b.addEventListener('click', () => {
+  state.scanMode = b.dataset.sm; save(); updateScanModeUI(); haptic();
+  if (state.scanMode === 'photo') stopScanner(true);
+});
+$('#openSettings').addEventListener('click', updateScanModeUI);
 
 /* ---------- Auswahl-Menü ---------- */
 function actionSheet(title, actions, opts = {}) {

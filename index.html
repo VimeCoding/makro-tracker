@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=13">
+  <link rel="stylesheet" href="styles.css?v=14">
 </head>
 <body>
   <div id="sky" aria-hidden="true">
@@ -255,6 +255,14 @@
         </div>
         <p class="hint small">Kurzes Antippen-Gefühl beim Speichern und Löschen. Auf dem iPhone geht das ab iOS 18 nur als leichtes „Tick“.</p>
       </div>
+      <div class="form">
+        <p class="section-title">Barcode scannen</p>
+        <div class="tabs small-tabs" id="scanModeTabs">
+          <button type="button" class="tab" data-sm="live">Live-Kamera</button>
+          <button type="button" class="tab" data-sm="photo">Foto (ohne Nachfrage)</button>
+        </div>
+        <p class="hint small">„Foto“ öffnet die normale iPhone-Kamera. Dafür fragt iOS nie nach einer Erlaubnis, und es ist egal, wie du das Handy hältst.</p>
+      </div>
       <form id="waterForm" class="form">
         <p class="section-title">Wasser</p>
         <div class="grid2">
@@ -432,11 +440,11 @@
 
   <div class="toast" id="toast" hidden></div>
 
-  <script src="lib/html5-qrcode.min.js?v=13"></script>
-  <script src="sky.js?v=13"></script>
-  <script src="scene.js?v=13"></script>
-  <script src="generic-foods.js?v=13"></script>
-  <script src="app.js?v=13"></script>
-  <script src="extras.js?v=13"></script>
+  <script src="lib/html5-qrcode.min.js?v=14"></script>
+  <script src="sky.js?v=14"></script>
+  <script src="scene.js?v=14"></script>
+  <script src="generic-foods.js?v=14"></script>
+  <script src="app.js?v=14"></script>
+  <script src="extras.js?v=14"></script>
 </body>
 </html>
